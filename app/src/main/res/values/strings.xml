@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Reassure</string>
+    <string name="accessibility_description">Reassure uses accessibility to detect and block distracting apps and content during focus sessions.</string>
+</resources>
