@@ -54,19 +54,21 @@ fun HomeScreen(nav: NavController, vm: TimerViewModel = viewModel()) {
                     if (!state.running) {
                         DurationPicker(minutes, { minutes = it })
                         Spacer(Modifier.height(8.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
                             FilterChip(selected = tag == "Study", onClick = { tag = "Study" }, label = { Text("Study") })
+                            Spacer(Modifier.width(8.dp))
                             FilterChip(selected = tag == "Work", onClick = { tag = "Work" }, label = { Text("Work") })
+                            Spacer(Modifier.width(8.dp))
                             FilterChip(selected = tag == "Reading", onClick = { tag = "Reading" }, label = { Text("Reading") })
                         }
                         Spacer(Modifier.height(8.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Start) {
                             Checkbox(checked = strict, onCheckedChange = { strict = it })
                             Text("Strict mode (no early exit)")
                         }
                     }
                     Spacer(Modifier.height(12.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                         if (!state.running) {
                             Button(onClick = {
                                 val type = when (tab) { 0 -> "focus"; 1 -> "stopwatch"; else -> "pomodoro" }
@@ -75,6 +77,7 @@ fun HomeScreen(nav: NavController, vm: TimerViewModel = viewModel()) {
                         } else {
                             if (state.paused) Button(onClick = { vm.resume() }) { Icon(Icons.Default.PlayArrow, null); Text("Resume") }
                             else Button(onClick = { vm.pause() }) { Icon(Icons.Default.Pause, null); Text("Pause") }
+                            Spacer(Modifier.width(12.dp))
                             OutlinedButton(onClick = { vm.stop() }, enabled = !strict) { Icon(Icons.Default.Stop, null); Text("Stop") }
                         }
                     }
@@ -100,13 +103,13 @@ private fun TimerDial(progress: Float, time: String, paused: Boolean) {
         Canvas(Modifier.fillMaxSize()) {
             val stroke = 14.dp.toPx()
             drawArc(
-                color = androidx.compose.ui.graphics.Color(0x22000000),
+                color = androidx.compose.ui.graphics.Color(0xFF2A2A2A),
                 startAngle = -90f, sweepAngle = 360f, useCenter = false,
                 topLeft = Offset(stroke / 2, stroke / 2),
                 size = Size(size.width - stroke, size.height - stroke), style = Stroke(stroke)
             )
             drawArc(
-                color = if (paused) androidx.compose.ui.graphics.Color(0xFFF39C12) else androidx.compose.ui.graphics.Color(0xFF4A90D9),
+                color = if (paused) androidx.compose.ui.graphics.Color(0xFF4ADE80) else androidx.compose.ui.graphics.Color(0xFF2E7D32),
                 startAngle = -90f, sweepAngle = 360f * progress, useCenter = false,
                 topLeft = Offset(stroke / 2, stroke / 2),
                 size = Size(size.width - stroke, size.height - stroke), style = Stroke(stroke, cap = StrokeCap.Round)
@@ -121,7 +124,7 @@ private fun TimerDial(progress: Float, time: String, paused: Boolean) {
 
 @Composable
 private fun DurationPicker(minutes: Int, onChange: (Int) -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
         IconButton(onClick = { onChange((minutes - 5).coerceAtLeast(1)) }) { Icon(Icons.Default.Remove, null) }
         Text("$minutes min", fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
         IconButton(onClick = { onChange((minutes + 5).coerceAtMost(180)) }) { Icon(Icons.Default.Add, null) }

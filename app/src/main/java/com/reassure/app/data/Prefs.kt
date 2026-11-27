@@ -11,7 +11,6 @@ private val Context.dataStore: DataStore<Preferences> by preferencesDataStore("r
 
 class Prefs(private val context: Context) {
     companion object {
-        val THEME_DARK = booleanPreferencesKey("theme_dark")
         val STRICT_MODE = booleanPreferencesKey("strict_mode")
         val BLOCK_SHORTS = booleanPreferencesKey("block_shorts")
         val STUDY_MODE_YT = booleanPreferencesKey("study_mode_yt")
@@ -22,7 +21,6 @@ class Prefs(private val context: Context) {
     }
 
     private val prefs = context.dataStore.data
-    val themeDark: Flow<Boolean> = prefs.map { it[THEME_DARK] ?: false }
     val strictMode: Flow<Boolean> = prefs.map { it[STRICT_MODE] ?: false }
     val blockShorts: Flow<Boolean> = prefs.map { it[BLOCK_SHORTS] ?: false }
     val studyModeYt: Flow<Boolean> = prefs.map { it[STUDY_MODE_YT] ?: false }

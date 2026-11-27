@@ -43,12 +43,12 @@ fun ScheduleScreen() {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("New scheduled focus", style = MaterialTheme.typography.titleMedium)
                         OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Title") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            NumberField("Hour", hour) { hour = it.coerceIn(0, 23) }
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            NumberField("Hour", hour, Modifier.weight(1f)) { hour = it.coerceIn(0, 23) }
                             Text(":")
-                            NumberField("Min", minute) { minute = it.coerceIn(0, 59) }
+                            NumberField("Min", minute, Modifier.weight(1f)) { minute = it.coerceIn(0, 59) }
                             Text("•")
-                            NumberField("Min", duration) { duration = it.coerceIn(1, 240) }
+                            NumberField("Min", duration, Modifier.weight(1f)) { duration = it.coerceIn(1, 240) }
                         }
                         Row {
                             listOf("none", "daily", "weekly").forEach { r ->
@@ -85,8 +85,8 @@ fun ScheduleScreen() {
 }
 
 @Composable
-private fun NumberField(label: String, value: Int, onChange: (Int) -> Unit) {
-    OutlinedTextField(value = value.toString(), onValueChange = { it.toIntOrNull()?.let(onChange) }, label = { Text(label) }, modifier = Modifier.width(80.dp), singleLine = true)
+private fun NumberField(label: String, value: Int, modifier: Modifier = Modifier, onChange: (Int) -> Unit) {
+    OutlinedTextField(value = value.toString(), onValueChange = { it.toIntOrNull()?.let(onChange) }, label = { Text(label) }, modifier = modifier, singleLine = true)
 }
 
 private fun scheduleAlarm(context: Context, id: Long, title: String, at: Long, duration: Int, repeat: String) {

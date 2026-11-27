@@ -74,7 +74,7 @@ manager you use, then tap the APK.
   A production build would connect to an authoritative WebSocket or Firestore backend.
 
 ### Others
-- **Themes** — dark/light preference in DataStore, applied globally.
+- **Theme** — fixed dark theme with a near-black background, green controls/buttons and white text across every screen.
 - **Focus music** — toggle in the UI (media hook prepared via Media3 dependencies).
 - **Rega companion** — rule-based reminder copy shown in Settings.
 - **Subscription** — demo Pro flag; production must validate Google Play Billing

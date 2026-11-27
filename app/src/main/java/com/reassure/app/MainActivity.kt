@@ -40,9 +40,7 @@ class MainActivity : ComponentActivity() {
             requestNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
         setContent {
-            val prefs = remember { com.reassure.app.data.Prefs(this) }
-            val dark by prefs.themeDark.collectAsState(initial = false)
-            ReassureTheme(dark = dark) {
+            ReassureTheme {
                 ReassureAppNav()
             }
         }

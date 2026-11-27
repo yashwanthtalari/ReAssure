@@ -22,7 +22,6 @@ fun SettingsScreen() {
     val context = LocalContext.current
     val prefs = remember { Prefs(context) }
     val scope = rememberCoroutineScope()
-    val dark by prefs.themeDark.collectAsState(initial = false)
     val strict by prefs.strictMode.collectAsState(initial = false)
     val pro by prefs.pro.collectAsState(initial = false)
     val goal by prefs.dailyGoal.collectAsState(initial = 120)
@@ -32,7 +31,7 @@ fun SettingsScreen() {
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp)) {
                     Text("Preferences", style = MaterialTheme.typography.titleMedium)
-                    ToggleRow("Dark theme", dark) { scope.launch { prefs.set(Prefs.THEME_DARK, it) } }
+                    Text("Dark theme: always on", color = MaterialTheme.colorScheme.onSurface)
                     ToggleRow("Strict mode by default", strict) { scope.launch { prefs.set(Prefs.STRICT_MODE, it) } }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("Daily goal: $goal min", Modifier.weight(1f))
