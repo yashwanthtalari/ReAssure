@@ -67,7 +67,7 @@ fun SettingsScreen() {
                     Text("Motivational reminders are generated from your streaks and missed goals.")
                 }
             }
-            Text("Reassure v1.0.0 • EpowerX Labs Private Limited", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Reassure v1.0.0 • Personal productivity project", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

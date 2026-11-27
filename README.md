@@ -1,6 +1,6 @@
 # Reassure — Study Timer for Focus
 
-**Company:** EpowerX Labs Private Limited  
+**Author:** Personal self-project for increasing focus and productivity  
 **Package:** `com.reassure.app`  
 **Version:** 1.0.0  
 **Platform:** Android 8.0 (API 26) and above  
