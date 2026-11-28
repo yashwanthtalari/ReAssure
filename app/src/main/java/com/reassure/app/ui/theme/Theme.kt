@@ -29,7 +29,7 @@ object AppColors {
     val OnError = Color(0xFF2A0707)
 }
 
-private val ReGainColors = darkColorScheme(
+private val AssuredColors = darkColorScheme(
     primary = AppColors.Primary,
     onPrimary = Color.White,
     primaryContainer = AppColors.PrimaryContainer,
@@ -61,7 +61,7 @@ private val ReGainColors = darkColorScheme(
     scrim = Color(0xFF050509)
 )
 
-private val ReGainTypography = Typography(
+private val AssuredTypography = Typography(
     displayLarge = TextStyle(fontWeight = FontWeight.SemiBold, letterSpacing = (-2).sp),
     headlineLarge = TextStyle(fontWeight = FontWeight.SemiBold, letterSpacing = (-1).sp),
     headlineMedium = TextStyle(fontWeight = FontWeight.SemiBold, letterSpacing = (-0.5).sp),
@@ -72,8 +72,8 @@ private val ReGainTypography = Typography(
     labelLarge = TextStyle(fontWeight = FontWeight.SemiBold)
 )
 
-/** ReGain's single fixed theme: deep charcoal, violet actions and readable white text. */
+/** Assured Focus's single fixed theme: deep charcoal, violet actions and readable white text. */
 @Composable
-fun ReGainTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = ReGainColors, typography = ReGainTypography, content = content)
+fun AssuredFocusTheme(content: @Composable () -> Unit) {
+    MaterialTheme(colorScheme = AssuredColors, typography = AssuredTypography, content = content)
 }

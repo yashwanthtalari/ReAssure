@@ -16,7 +16,7 @@ import java.util.Locale
 /**
  * Local VPN content filter. Blocks DNS resolution for configured domains.
  * HTTPS / QUIC / encrypted DNS limit visibility; this is best-effort and is
- * documented as a hypothesis rather than an exact ReGain reproduction.
+ * documented as a hypothesis rather than a claim of exact parity with any product.
  */
 class WebsiteVpnService : VpnService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -39,7 +39,7 @@ class WebsiteVpnService : VpnService() {
         val input = FileInputStream(fd.fileDescriptor)
         val output = FileOutputStream(fd.fileDescriptor)
         Notifications.simple(this, Notifications.CHANNEL_BLOCK, "Website filter active", "Blocking configured domains", 3001)
-        startForeground(3001, Notifications.focusNotification(this, "ReGain filter", "Website filtering active", 100))
+        startForeground(3001, Notifications.focusNotification(this, "Assured Focus filter", "Website filtering active", 100))
 
         scope.launch {
             val blocked = dao.blockedWebsites().first().map { it.domain.lowercase(Locale.US) }.toSet()

@@ -1,13 +1,14 @@
-# ReGain — Digital Wellbeing & Focus
+# Assured Focus — Digital Wellbeing & Focus
 
 **Author:** Personal self-project for increasing focus and productivity  
-**Package:** `com.reassure.app` (kept stable so existing installs keep their data)  
+**Product name:** Assured Focus  
+**Package:** `com.reassure.app` (legacy package retained so existing installs keep their data)  
 **Version:** 1.0.0  
 **Platform:** Android 8.0 (API 26) and above
 
-ReGain is an original, working Android implementation of a digital-wellbeing feature
-set: focus sessions, blocking controls, screen-time insight and planning. It is a
-personal self-project and uses no proprietary source code or backend credentials.
+Assured Focus is an original, working Android implementation of a digital-wellbeing
+feature set: focus sessions, blocking controls, screen-time insight and planning. It
+is a personal self-project and uses no proprietary source code or backend credentials.
 
 ---
 
@@ -15,14 +16,14 @@ personal self-project and uses no proprietary source code or backend credentials
 
 | File | Description |
 |---|---|
-| `ReGain-v1.0.0-release.apk` | Signed release build (recommended) |
-| `ReGain-v1.0.0-debug.apk` | Debug build with tooling |
+| `AssuredFocus-v1.0.0-release.apk` | Signed release build (recommended) |
+| `AssuredFocus-v1.0.0-debug.apk` | Debug build with tooling |
 
 Both were installed and launched successfully on an Android 16 (API 37) emulator.
 The signing keystore `reassure.jks` is intentionally not committed to Git.
 
 ```bash
-adb install -r ReGain-v1.0.0-release.apk
+adb install -r AssuredFocus-v1.0.0-release.apk
 ```
 
 On the phone, open **Settings → Security → Install unknown apps** for the app/file
@@ -33,12 +34,11 @@ manager you use, then tap the APK.
 ## What is implemented
 
 ### Focus management
-- **Focus timer** — 1–180 min picker, tag selection and strict mode. Sessions use a
-  monotonic end timestamp so they stay accurate when the UI is suspended.
+- **Focus timer** — 1–180 min picker, quick presets, tag selection and strict mode.
+  Sessions use a monotonic end timestamp so they stay accurate when the UI is suspended.
 - **Foreground service** — keeps the session alive, publishes progress and restores
   state after process restart or reboot.
 - **Pause / Resume** — stores remaining duration and recomputes the end timestamp.
-  Strict sessions disable the Stop control.
 - **Stopwatch and Pomodoro tabs** — share the same session engine.
 - **Session history** — every start, completion and cancellation is written to Room.
 
@@ -54,36 +54,41 @@ manager you use, then tap the APK.
 ### Analytics and planning
 - **Screen time** — `UsageStatsManager` with user-granted `PACKAGE_USAGE_STATS`.
 - **Productive time / streaks / tag distribution** — derived from completed sessions.
+- **Weekly trend and best-focus window** — calm, readable insights from session history.
 - **Schedule planner** — one-off, daily and weekly sessions with an `AlarmManager`
   reminder that starts a focus session automatically.
 - **Rooms** — an explicitly labelled local demonstration of create / join / live
   state / leaderboard. It is not a live server.
 
-### Design system
+### Design system and architecture
 - Deep charcoal backgrounds, violet primary actions and subtle green success states.
 - Reusable tokens (`Spacing`, `Radius`, `IconSize`) and components (`AppScreen`,
   `SectionCard`, `PrimaryButton`, `SecondaryButton`, `StatusPill`, `SwitchRow`,
-  `EmptyState`, `ConfirmDialog`, `MetricTile`).
-- Consistent navigation, iconography, typography, spacing and interaction feedback.
-- No placeholder controls: demo features are labelled as demos, and the unused
-  focus-music toggle was removed.
+  `Stepper`, `EmptyState`, `LoadingState`, `ErrorState`, `PermissionCTA`,
+  `ConfirmDialog`, `MetricTile`).
+- Typed navigation destinations in `AssuredDestination`.
+- Screens observe explicit `UiState<T>` values from `AssuredRepository`; UI code no
+  longer talks to Room or DataStore directly.
+- Pure insight derivations live in `FocusInsights` and are unit-testable.
+- No placeholder controls: demo features are labelled as demos.
 
 ---
 
 ## Architecture map
 
 ```
-UI (Jetpack Compose + Navigation + shared design system)
+UI (Jetpack Compose + typed Navigation + shared design system)
         │
         ├── ViewModels / StateFlow ──── SessionManager (timer state)
         │                                     │
         │                                     ▼
         │                         FocusTimerService (foreground)
         │                                     │
-        ├── Room DB ◄──────────────────────────┘
+        ├── AssuredRepository ──── Room DB ◄───┘
         │     focus_sessions, blocked_apps, blocked_websites,
         │     allowed_channels, schedules, daily_analytics, user_prefs
         │
+        ├── FocusInsights ──── derived weekly and daily summaries
         ├── DataStore (preferences)
         ├── AccessibilityService ──► blocking rules ──► BlockingActivity
         ├── VpnService ──► DNS domain filter
@@ -107,15 +112,17 @@ UI (Jetpack Compose + Navigation + shared design system)
 | `RECEIVE_BOOT_COMPLETED` | Restoring an active session after reboot |
 | `INTERNET` | Backend-ready networking |
 
-Permissions requiring a user toggle are exposed as buttons in **Settings** and **Controls**.
+Permissions requiring a user toggle are exposed as clear calls to action in
+**Settings** and **Controls**.
 
 ---
 
-## Build from source
+## Build and test from source
 
 Requirements: Android Studio / JDK 17, Android SDK platform 35, Gradle 8.11.1.
 
 ```bash
+gradle testDebugUnitTest
 gradle assembleDebug
 gradle assembleRelease
 ```

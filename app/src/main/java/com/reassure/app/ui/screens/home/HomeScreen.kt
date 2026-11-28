@@ -6,10 +6,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -20,12 +18,17 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
+import com.reassure.app.data.db.FocusSessionEntity
+import com.reassure.app.data.insights.FocusInsights
+import com.reassure.app.data.repository.AssuredRepository
 import com.reassure.app.ui.components.AppScreen
+import com.reassure.app.ui.components.PillTone
 import com.reassure.app.ui.components.PrimaryButton
 import com.reassure.app.ui.components.SecondaryButton
 import com.reassure.app.ui.components.SectionCard
@@ -33,12 +36,15 @@ import com.reassure.app.ui.components.SectionTitle
 import com.reassure.app.ui.components.Spacing
 import com.reassure.app.ui.components.StatusPill
 import com.reassure.app.ui.components.Stepper
-import com.reassure.app.ui.components.PillTone
+import com.reassure.app.ui.state.UiState
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(nav: NavController, vm: TimerViewModel = viewModel()) {
+    val context = LocalContext.current
+    val repository = remember { AssuredRepository(context) }
+
     var tab by remember { mutableIntStateOf(0) }
     var minutes by remember { mutableIntStateOf(25) }
     var strict by remember { mutableStateOf(false) }
@@ -46,8 +52,13 @@ fun HomeScreen(nav: NavController, vm: TimerViewModel = viewModel()) {
 
     val remaining by vm.remaining.collectAsState()
     val state by vm.state.collectAsState()
+    val sessionState by repository.sessions.collectAsState(UiState(emptyList<FocusSessionEntity>()))
+    val goal by repository.dailyGoal.collectAsState(120)
     val total = if (state.durationMs > 0) state.durationMs else minutes * 60_000L
     val progress by animateFloatAsState(if (total > 0) (remaining.toFloat() / total) else 1f)
+
+    val todayMinutes = FocusInsights.completedMinutesToday(sessionState.data)
+    val lastSession = FocusInsights.lastCompletedSession(sessionState.data)
 
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
@@ -58,7 +69,7 @@ fun HomeScreen(nav: NavController, vm: TimerViewModel = viewModel()) {
         scope.launch { snackbar.showSnackbar(message) }
     }
 
-    AppScreen(title = "ReGain", snackbarHostState = snackbar) { padding ->
+    AppScreen(title = "Assured Focus", snackbarHostState = snackbar) { padding ->
         Column(
             Modifier
                 .padding(padding)
@@ -111,6 +122,21 @@ fun HomeScreen(nav: NavController, vm: TimerViewModel = viewModel()) {
                     TimerDial(progress, vm.format(remaining), state.paused)
 
                     if (!state.running) {
+                        Text("Quick presets", style = MaterialTheme.typography.labelLarge)
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            listOf(15, 25, 50, 90).forEachIndexed { index, preset ->
+                                if (index > 0) Spacer(Modifier.width(Spacing.Sm))
+                                FilterChip(
+                                    selected = minutes == preset,
+                                    onClick = { minutes = preset },
+                                    label = { Text("$preset m", style = MaterialTheme.typography.labelLarge) }
+                                )
+                            }
+                        }
+
                         Stepper(
                             value = "$minutes min",
                             onDecrease = { minutes = (minutes - 5).coerceAtLeast(1) },
@@ -189,6 +215,41 @@ fun HomeScreen(nav: NavController, vm: TimerViewModel = viewModel()) {
                         }
                     }
                 }
+            }
+
+            SectionCard {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    SectionTitle("Today's momentum", "Small wins add up")
+                    StatusPill(
+                        if (todayMinutes >= goal) "Goal met" else "Building",
+                        if (todayMinutes >= goal) PillTone.Success else PillTone.Primary
+                    )
+                }
+                Spacer(Modifier.height(Spacing.Md))
+                LinearProgressIndicator(
+                    progress = { (todayMinutes.toFloat() / goal.coerceAtLeast(1)).coerceIn(0f, 1f) },
+                    modifier = Modifier.fillMaxWidth(),
+                    color = MaterialTheme.colorScheme.primary,
+                    trackColor = MaterialTheme.colorScheme.outlineVariant
+                )
+                Spacer(Modifier.height(Spacing.Sm))
+                Text(
+                    "$todayMinutes of $goal min",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Spacer(Modifier.height(Spacing.Xs))
+                Text(
+                    lastSession?.let { session ->
+                        "Last session: ${session.durationMinutes} min · ${session.tag ?: "Untagged"}"
+                    } ?: "Complete a session to start your momentum.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
     }

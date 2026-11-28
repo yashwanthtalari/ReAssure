@@ -1,8 +1,15 @@
-# ReGain — UI/UX review (applied)
+# Assured Focus — UI/UX review (applied)
 
-The existing Compose architecture was kept intact. All changes are in the UI layer:
-theme, shared components and screen composition. ViewModels, DAOs, services, alarms
-and persistence logic are unchanged.
+The existing Compose architecture was kept intact while the UI layer was upgraded and
+the data boundary was clarified. ViewModels, DAOs, services, alarms and persistence
+logic remain the source of truth.
+
+## Brand
+
+- User-facing name is **Assured Focus** across the app label, top bar, notifications,
+  settings and documentation.
+- Package, repository and keystore names remain legacy `reassure*` identifiers so
+  existing installs and signing data keep working.
 
 ## Design system
 
@@ -14,23 +21,35 @@ and persistence logic are unchanged.
 | Buttons | Reusable `PrimaryButton` / `SecondaryButton` with consistent height and shape |
 | Cards | Single `SectionCard` treatment; hero sections use a quiet violet border |
 | Dialogs | `ConfirmDialog` for destructive schedule and website actions |
-| Navigation | One `AppNavigationBar` with consistent selected/unselected states |
+| Navigation | Typed `AssuredDestination` list and one shared `AppNavigationBar` |
 | Feedback | Snackbars and haptics for start/pause/stop, add/remove and schedule actions |
-| Empty states | Designed `EmptyState` with a clear next action where applicable |
+| States | `LoadingState`, `ErrorState` and designed `EmptyState` with clear next actions |
+| Permissions | Repeated permission explanations consolidated into `PermissionCTA` |
 | Accessibility | Content descriptions on icon-only controls and semantic labels where needed |
+
+## Architecture
+
+- `AssuredRepository` is the single UI-facing boundary for Room and DataStore.
+- `UiState<T>` makes loading, failure and empty data distinct at the screen level.
+- `FocusInsights` holds pure derivations for daily totals, streaks, weekly trends and
+  best-focus windows.
+- Navigation uses typed destinations instead of loose route strings.
 
 ## Screen polish
 
-- **Focus** — quieter tab treatment, status pill, violet progress ring, clear controls.
-- **Stats** — compact metric tiles, calm progress bars and permission empty state.
-- **Controls** — grouped sections, searchable app list, website confirmation dialog.
-- **Plan** — clearer time fields, labelled repeat rules and a real upcoming empty state.
+- **Focus** — quick presets, quiet tabs, status pill, violet progress ring, daily
+  momentum and clear controls.
+- **Stats** — compact metric tiles, daily-goal progress, weekly bars, best-focus-window
+  insight and readable app usage.
+- **Controls** — grouped sections, permission CTA, searchable app list and website
+  confirmation dialog.
+- **Plan** — clear time fields, labelled repeat rules and a real upcoming empty state.
 - **Rooms** — visibly marked as a local demo, with live session feedback.
-- **Settings** — grouped defaults, permission actions and clearly labelled demo flag.
+- **Settings** — grouped defaults, permission actions and a clearly labelled demo flag.
 
-## Removed
+## Removed or made honest
 
-- The unused focus-music toggle and its Media3 dependencies. No non-functional
-  control is presented as working.
+- The unused focus-music toggle and its Media3 dependencies are gone.
+- Rooms and Pro remain labelled demos; no non-functional control is presented as real.
 
 Verdict: ready to ship as an installable, signed APK.

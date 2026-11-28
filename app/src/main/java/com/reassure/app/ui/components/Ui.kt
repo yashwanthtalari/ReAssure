@@ -19,8 +19,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -282,6 +285,56 @@ fun EmptyState(
             Spacer(Modifier.height(Spacing.Xs))
             PrimaryButton(actionLabel, onAction)
         }
+    }
+}
+
+@Composable
+fun LoadingState(label: String = "Loading…", modifier: Modifier = Modifier) {
+    Column(
+        modifier.fillMaxWidth().padding(Spacing.Xl),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(Spacing.Md)
+    ) {
+        CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+fun ErrorState(message: String, onRetry: (() -> Unit)? = null, modifier: Modifier = Modifier) {
+    Column(
+        modifier.fillMaxWidth().padding(Spacing.Xl),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(Spacing.Sm)
+    ) {
+        Icon(
+            Icons.Default.ErrorOutline,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.error,
+            modifier = Modifier.size(IconSize.Lg)
+        )
+        Text("Something went wrong", style = MaterialTheme.typography.titleMedium)
+        Text(message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (onRetry != null) {
+            Spacer(Modifier.height(Spacing.Xs))
+            SecondaryButton("Try again", onRetry)
+        }
+    }
+}
+
+@Composable
+fun PermissionCTA(
+    title: String,
+    description: String,
+    buttonLabel: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    icon: ImageVector = Icons.Default.Settings
+) {
+    SectionCard(modifier) {
+        SectionTitle(title, description)
+        Spacer(Modifier.height(Spacing.Md))
+        SecondaryButton(buttonLabel, onClick, icon = icon)
     }
 }
 

@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "ReGain"
+rootProject.name = "AssuredFocus"
 include(":app")

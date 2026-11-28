@@ -21,16 +21,19 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.reassure.app.data.db.DatabaseProvider
 import com.reassure.app.data.db.ScheduleEntity
+import com.reassure.app.data.repository.AssuredRepository
 import com.reassure.app.receivers.SessionAlarmReceiver
 import com.reassure.app.ui.components.AppScreen
 import com.reassure.app.ui.components.ConfirmDialog
 import com.reassure.app.ui.components.EmptyState
+import com.reassure.app.ui.components.ErrorState
+import com.reassure.app.ui.components.LoadingState
 import com.reassure.app.ui.components.PrimaryButton
 import com.reassure.app.ui.components.SectionCard
 import com.reassure.app.ui.components.SectionTitle
 import com.reassure.app.ui.components.Spacing
+import com.reassure.app.ui.state.UiState
 import kotlinx.coroutines.launch
 import java.util.Calendar
 
@@ -38,9 +41,9 @@ import java.util.Calendar
 @Composable
 fun ScheduleScreen() {
     val context = LocalContext.current
-    val dao = remember { DatabaseProvider.get(context).dao() }
+    val repository = remember { AssuredRepository(context) }
     val scope = rememberCoroutineScope()
-    val schedules by dao.schedules().collectAsState(initial = emptyList())
+    val scheduleState by repository.schedules.collectAsState(UiState(emptyList<ScheduleEntity>()))
 
     var title by remember { mutableStateOf("") }
     var hour by remember { mutableIntStateOf(9) }
@@ -56,9 +59,7 @@ fun ScheduleScreen() {
             contentPadding = PaddingValues(vertical = Spacing.Lg),
             verticalArrangement = Arrangement.spacedBy(Spacing.Lg)
         ) {
-            item {
-                SectionTitle("Schedule", "Plan a session and let ReGain remind you.")
-            }
+            item { SectionTitle("Schedule", "Plan a session and let Assured Focus remind you.") }
 
             item {
                 SectionCard {
@@ -117,7 +118,7 @@ fun ScheduleScreen() {
                                 repeat = repeat
                             )
                             scope.launch {
-                                val id = dao.insertSchedule(item)
+                                val id = repository.addSchedule(item)
                                 scheduleAlarm(context, id, label, cal.timeInMillis, duration, repeat)
                                 snackbar.showSnackbar("Scheduled $label")
                             }
@@ -127,37 +128,44 @@ fun ScheduleScreen() {
                 }
             }
 
-            item { SectionTitle("Upcoming", "Your planned sessions") }
+            when {
+                scheduleState.isLoading -> item { LoadingState("Loading your plan…") }
+                scheduleState.error != null -> item { ErrorState(scheduleState.error ?: "Unknown error") }
+                else -> {
+                    val schedules = scheduleState.data
+                    item { SectionTitle("Upcoming", "Your planned sessions") }
 
-            if (schedules.isEmpty()) {
-                item {
-                    EmptyState(
-                        icon = Icons.Default.CalendarToday,
-                        title = "Nothing scheduled",
-                        message = "Add a session above to build a consistent routine."
-                    )
-                }
-            }
-
-            items(schedules, key = { it.id }) { item ->
-                ListItem(
-                    headlineContent = {
-                        Text(item.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
-                    },
-                    supportingContent = {
-                        Text(
-                            "${java.text.SimpleDateFormat("EEE, d MMM HH:mm", java.util.Locale.US).format(java.util.Date(item.startEpochMs))} • ${item.durationMinutes} min • ${item.repeat}",
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    },
-                    trailingContent = {
-                        IconButton(
-                            onClick = { scheduleToDelete = item },
-                            modifier = Modifier.semantics { contentDescription = "Delete ${item.title}" }
-                        ) { Icon(Icons.Default.Delete, contentDescription = null) }
+                    if (schedules.isEmpty()) {
+                        item {
+                            EmptyState(
+                                icon = Icons.Default.CalendarToday,
+                                title = "Nothing scheduled",
+                                message = "Add a session above to build a consistent routine."
+                            )
+                        }
                     }
-                )
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                    items(schedules, key = { it.id }) { item ->
+                        ListItem(
+                            headlineContent = {
+                                Text(item.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+                            },
+                            supportingContent = {
+                                Text(
+                                    "${java.text.SimpleDateFormat("EEE, d MMM HH:mm", java.util.Locale.US).format(java.util.Date(item.startEpochMs))} • ${item.durationMinutes} min • ${item.repeat}",
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            },
+                            trailingContent = {
+                                IconButton(
+                                    onClick = { scheduleToDelete = item },
+                                    modifier = Modifier.semantics { contentDescription = "Delete ${item.title}" }
+                                ) { Icon(Icons.Default.Delete, contentDescription = null) }
+                            }
+                        )
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    }
+                }
             }
         }
     }
@@ -168,7 +176,7 @@ fun ScheduleScreen() {
             message = "The scheduled reminder and its alarm will be removed.",
             onConfirm = {
                 scope.launch {
-                    dao.deleteSchedule(item.id)
+                    repository.removeSchedule(item.id)
                     snackbar.showSnackbar("Removed ${item.title}")
                 }
             },

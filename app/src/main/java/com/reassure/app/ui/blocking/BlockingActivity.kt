@@ -17,7 +17,7 @@ import com.reassure.app.ui.components.PrimaryButton
 import com.reassure.app.ui.components.Spacing
 import com.reassure.app.ui.components.StatusPill
 import com.reassure.app.ui.components.PillTone
-import com.reassure.app.ui.theme.ReGainTheme
+import com.reassure.app.ui.theme.AssuredFocusTheme
 
 class BlockingActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -25,7 +25,7 @@ class BlockingActivity : ComponentActivity() {
         val reason = intent.getStringExtra(BlockingAccessibilityService.EXTRA_REASON) ?: "This app is blocked"
         val pkg = intent.getStringExtra(BlockingAccessibilityService.EXTRA_PACKAGE) ?: ""
         setContent {
-            ReGainTheme {
+            AssuredFocusTheme {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     Column(
                         Modifier

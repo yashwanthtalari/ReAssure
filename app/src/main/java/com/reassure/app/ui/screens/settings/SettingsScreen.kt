@@ -10,10 +10,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import com.reassure.app.data.Prefs
+import com.reassure.app.data.repository.AssuredRepository
 import com.reassure.app.ui.components.AppScreen
+import com.reassure.app.ui.components.PermissionCTA
 import com.reassure.app.ui.components.PillTone
 import com.reassure.app.ui.components.PrimaryButton
 import com.reassure.app.ui.components.SecondaryButton
@@ -29,11 +31,11 @@ import kotlinx.coroutines.launch
 @Composable
 fun SettingsScreen() {
     val context = LocalContext.current
-    val prefs = remember { Prefs(context) }
+    val repository = remember { AssuredRepository(context) }
     val scope = rememberCoroutineScope()
-    val strict by prefs.strictMode.collectAsState(initial = false)
-    val pro by prefs.pro.collectAsState(initial = false)
-    val goal by prefs.dailyGoal.collectAsState(initial = 120)
+    val strict by repository.strictMode.collectAsState(initial = false)
+    val pro by repository.pro.collectAsState(initial = false)
+    val goal by repository.dailyGoal.collectAsState(initial = 120)
 
     AppScreen(title = "Settings") { padding ->
         Column(
@@ -51,7 +53,7 @@ fun SettingsScreen() {
                 Row(
                     Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text("Dark theme", style = MaterialTheme.typography.bodyLarge)
                     StatusPill("Always on", PillTone.Success)
@@ -60,14 +62,14 @@ fun SettingsScreen() {
                     label = "Strict mode by default",
                     subtitle = "Blocks early exit during focus",
                     checked = strict,
-                    onChange = { scope.launch { prefs.set(Prefs.STRICT_MODE, it) } }
+                    onChange = { scope.launch { repository.setStrictMode(it) } }
                 )
                 Spacer(Modifier.height(Spacing.Sm))
                 Text("Daily goal", style = MaterialTheme.typography.bodyLarge)
                 Stepper(
                     value = "$goal min",
-                    onDecrease = { scope.launch { prefs.setInt(Prefs.DAILY_GOAL_MIN, (goal - 15).coerceAtLeast(15)) } },
-                    onIncrease = { scope.launch { prefs.setInt(Prefs.DAILY_GOAL_MIN, (goal + 15).coerceAtMost(480)) } },
+                    onDecrease = { scope.launch { repository.setDailyGoal((goal - 15).coerceAtLeast(15)) } },
+                    onIncrease = { scope.launch { repository.setDailyGoal((goal + 15).coerceAtMost(480)) } },
                     decreaseLabel = "Decrease daily goal",
                     increaseLabel = "Increase daily goal",
                     modifier = Modifier.fillMaxWidth()
@@ -84,7 +86,7 @@ fun SettingsScreen() {
                 Spacer(Modifier.height(Spacing.Md))
                 PrimaryButton(
                     text = if (pro) "Manage Pro (demo)" else "Unlock Pro (demo)",
-                    onClick = { scope.launch { prefs.set(Prefs.PRO, !pro) } }
+                    onClick = { scope.launch { repository.setPro(!pro) } }
                 )
                 Spacer(Modifier.height(Spacing.Sm))
                 Text(
@@ -94,22 +96,24 @@ fun SettingsScreen() {
                 )
             }
 
+            SectionTitle("Permissions", "Grant only what you want to use")
+
+            PermissionCTA(
+                title = "Accessibility service",
+                description = "Lets Assured Focus detect distracting apps during a session.",
+                buttonLabel = "Open accessibility settings",
+                onClick = { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+            )
+
+            PermissionCTA(
+                title = "Usage access",
+                description = "Needed for the screen-time view. App content is never read.",
+                buttonLabel = "Open usage access",
+                onClick = { context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) }
+            )
+
             SectionCard {
-                SectionTitle("Permissions", "Grant only what you want to use")
-                Spacer(Modifier.height(Spacing.Sm))
-                SecondaryButton(
-                    text = "Accessibility service",
-                    icon = Icons.Default.Settings,
-                    modifier = Modifier.fillMaxWidth(),
-                    onClick = { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
-                )
-                Spacer(Modifier.height(Spacing.Sm))
-                SecondaryButton(
-                    text = "Usage access",
-                    icon = Icons.Default.Settings,
-                    modifier = Modifier.fillMaxWidth(),
-                    onClick = { context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) }
-                )
+                SectionTitle("Advanced permissions", "Only needed for overlay or system-level behaviour")
                 Spacer(Modifier.height(Spacing.Sm))
                 SecondaryButton(
                     text = "Display over other apps",
@@ -135,7 +139,7 @@ fun SettingsScreen() {
             }
 
             SectionCard {
-                SectionTitle("Rega companion", "A nudge, not a notification storm")
+                SectionTitle("Assured companion", "A nudge, not a notification storm")
                 Spacer(Modifier.height(Spacing.Sm))
                 Text(
                     "Motivational reminders are generated from your streaks and missed goals.",
@@ -145,7 +149,7 @@ fun SettingsScreen() {
             }
 
             Text(
-                "ReGain v1.0.0 • Personal productivity project",
+                "Assured Focus v1.0.0 • Personal productivity project",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

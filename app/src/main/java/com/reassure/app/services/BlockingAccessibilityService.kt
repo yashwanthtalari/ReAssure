@@ -17,7 +17,7 @@ import kotlinx.coroutines.launch
  * Observes window changes and detects when a restricted app or restricted content
  * (Reels / Shorts / Spotlight) becomes visible during an active focus session.
  *
- * This is an architectural hypothesis of how ReGain-like apps implement blocking;
+ * This is an architectural hypothesis of how focus apps implement blocking;
  * it relies on the public AccessibilityService contract and is fragile to UI changes.
  */
 class BlockingAccessibilityService : AccessibilityService() {
