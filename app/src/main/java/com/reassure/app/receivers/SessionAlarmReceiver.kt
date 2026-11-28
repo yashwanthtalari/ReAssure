@@ -10,6 +10,7 @@ class SessionAlarmReceiver : BroadcastReceiver() {
         val title = intent.getStringExtra("title") ?: "Focus session reminder"
         val text = intent.getStringExtra("text") ?: "Your scheduled session is starting."
         Notifications.simple(context, Notifications.CHANNEL_REMINDER, title, text, (System.currentTimeMillis() % 100000).toInt())
-        com.reassure.app.services.FocusTimerService.start(context, 25 * 60_000L, "focus", false, null)
+        val durationMin = intent.getIntExtra("duration_min", 25)
+        com.reassure.app.services.FocusTimerService.start(context, durationMin * 60_000L, "focus", false, null)
     }
 }

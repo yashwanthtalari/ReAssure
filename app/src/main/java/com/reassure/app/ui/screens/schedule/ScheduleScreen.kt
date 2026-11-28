@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import com.reassure.app.data.db.DatabaseProvider
 import com.reassure.app.data.db.ScheduleEntity
 import com.reassure.app.receivers.SessionAlarmReceiver
+import com.reassure.app.ui.components.SectionTitle
 import kotlinx.coroutines.launch
 import java.util.Calendar
 
@@ -35,13 +36,17 @@ fun ScheduleScreen() {
     var minute by remember { mutableIntStateOf(0) }
     var duration by remember { mutableIntStateOf(25) }
     var repeat by remember { mutableStateOf("none") }
+    val snackbar = remember { SnackbarHostState() }
 
-    Scaffold(topBar = { TopAppBar(title = { Text("Schedule planner", fontWeight = FontWeight.Bold) }) }) { pad ->
+    Scaffold(
+        topBar = { TopAppBar(title = { Text("Schedule planner", fontWeight = FontWeight.Bold) }) },
+        snackbarHost = { SnackbarHost(snackbar) }
+    ) { pad ->
         LazyColumn(Modifier.padding(pad).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             item {
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("New scheduled focus", style = MaterialTheme.typography.titleMedium)
+                        SectionTitle("New scheduled focus", "Plan a session and get a reminder")
                         OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Title") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             NumberField("Hour", hour, Modifier.weight(1f)) { hour = it.coerceIn(0, 23) }
@@ -63,21 +68,39 @@ fun ScheduleScreen() {
                                 if (timeInMillis < System.currentTimeMillis()) add(Calendar.DAY_OF_YEAR, 1)
                             }
                             val item = ScheduleEntity(title = title.trim(), startEpochMs = cal.timeInMillis, durationMinutes = duration, repeat = repeat)
+                            val label = title.trim()
                             scope.launch {
                                 val id = dao.insertSchedule(item)
-                                scheduleAlarm(context, id, title, cal.timeInMillis, duration, repeat)
+                                scheduleAlarm(context, id, label, cal.timeInMillis, duration, repeat)
+                                snackbar.showSnackbar("Scheduled $label")
                             }
                             title = ""
-                        }) { Icon(Icons.Default.Add, null); Text("Add schedule") }
+                        }) { Icon(Icons.Default.Add, "Add schedule"); Text("Add schedule") }
                     }
                 }
             }
-            item { Text("Upcoming", style = MaterialTheme.typography.titleMedium) }
+            item { SectionTitle("Upcoming", "Your planned sessions") }
+            if (schedules.isEmpty()) {
+                item {
+                    com.reassure.app.ui.components.EmptyState(
+                        icon = Icons.Default.CalendarToday,
+                        title = "Nothing scheduled",
+                        message = "Add a session above to build a consistent routine."
+                    )
+                }
+            }
             items(schedules, key = { it.id }) { s ->
                 ListItem(
                     headlineContent = { Text(s.title) },
                     supportingContent = { Text("${java.text.SimpleDateFormat("EEE, d MMM HH:mm", java.util.Locale.US).format(java.util.Date(s.startEpochMs))} • ${s.durationMinutes} min • ${s.repeat}") },
-                    trailingContent = { IconButton(onClick = { scope.launch { dao.deleteSchedule(s.id) } }) { Icon(Icons.Default.Delete, null) } }
+                    trailingContent = {
+                        IconButton(onClick = {
+                            scope.launch {
+                                dao.deleteSchedule(s.id)
+                                snackbar.showSnackbar("Removed ${s.title}")
+                            }
+                        }) { Icon(Icons.Default.Delete, "Delete ${s.title}") }
+                    }
                 )
             }
         }
@@ -92,7 +115,9 @@ private fun NumberField(label: String, value: Int, modifier: Modifier = Modifier
 private fun scheduleAlarm(context: Context, id: Long, title: String, at: Long, duration: Int, repeat: String) {
     val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
     val intent = Intent(context, SessionAlarmReceiver::class.java).apply {
-        putExtra("title", "Focus: $title"); putExtra("text", "$duration minute session starts now")
+        putExtra("title", "Focus: $title")
+        putExtra("text", "$duration minute session starts now")
+        putExtra("duration_min", duration)
     }
     val pi = PendingIntent.getBroadcast(context, id.toInt(), intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)

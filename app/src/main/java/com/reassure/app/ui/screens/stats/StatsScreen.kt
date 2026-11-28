@@ -17,7 +17,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.reassure.app.data.db.DatabaseProvider
+import com.reassure.app.ui.components.EmptyState
 import com.reassure.app.ui.components.SectionCard
+import com.reassure.app.ui.components.SectionTitle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.Calendar
@@ -40,7 +42,7 @@ fun StatsScreen() {
         Column(Modifier.padding(pad).padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             SectionCard {
                 Column(Modifier.padding(16.dp)) {
-                    Text("Today", style = MaterialTheme.typography.titleMedium)
+                    SectionTitle("Today", "Your focus at a glance")
                     Spacer(Modifier.height(8.dp))
                     val productive = analytics.firstOrNull()?.productiveMs ?: sessions.filter { it.status == "completed" }.sumOf { it.durationMinutes * 60_000L }
                     StatRow("Productive focus", format(productive))
@@ -50,11 +52,11 @@ fun StatsScreen() {
             }
             SectionCard {
                 Column(Modifier.padding(16.dp)) {
-                    Text("Tag distribution", style = MaterialTheme.typography.titleMedium)
+                    SectionTitle("Tag distribution", "Where your focus time goes")
                     Spacer(Modifier.height(8.dp))
                     val tags = sessions.filter { it.status == "completed" }.groupBy { it.tag ?: " untagged" }
                         .mapValues { e -> e.value.sumOf { it.durationMinutes } }
-                    if (tags.isEmpty()) Text("No completed sessions yet", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (tags.isEmpty()) EmptyState(Icons.Default.BarChart, "No sessions yet", "Complete a focus session to see your tag breakdown.")
                     else tags.forEach { (t, m) ->
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text(t); Text("$m min", fontWeight = FontWeight.Bold)
@@ -65,13 +67,13 @@ fun StatsScreen() {
             }
             SectionCard {
                 Column(Modifier.padding(16.dp)) {
-                    Text("App usage (last 7 days)", style = MaterialTheme.typography.titleMedium)
+                    SectionTitle("App usage (last 7 days)", "Needs usage access")
                     if (!allowed) {
                         Spacer(Modifier.height(8.dp))
                         Text("Usage access is required to calculate screen time.")
                         Button(onClick = { context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) }) { Text("Grant usage access") }
                     } else if (usage.isEmpty()) {
-                        Spacer(Modifier.height(8.dp)); Text("No usage data available yet")
+                        EmptyState(Icons.Default.BarChart, "No usage data", "Usage details appear after you use apps for a while.")
                     } else usage.take(10).forEach { (pkg, ms) ->
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text(pkg.substringAfterLast('.') , maxLines = 1); Text(format(ms))

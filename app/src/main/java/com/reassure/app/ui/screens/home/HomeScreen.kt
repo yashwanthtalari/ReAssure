@@ -15,12 +15,16 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import com.reassure.app.ui.components.SectionCard
+import com.reassure.app.ui.components.SectionTitle
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -33,8 +37,19 @@ fun HomeScreen(nav: NavController, vm: TimerViewModel = viewModel()) {
     val state by vm.state.collectAsState()
     val total = if (state.durationMs > 0) state.durationMs else minutes * 60_000L
     val progress by animateFloatAsState(if (total > 0) (remaining.toFloat() / total) else 1f)
+    val haptic = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
+    val snackbar = remember { SnackbarHostState() }
 
-    Scaffold(topBar = { TopAppBar(title = { Text("Reassure", fontWeight = FontWeight.Bold) }) }) { pad ->
+    fun notify(message: String) {
+        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        scope.launch { snackbar.showSnackbar(message) }
+    }
+
+    Scaffold(
+        topBar = { TopAppBar(title = { Text("Reassure", fontWeight = FontWeight.Bold) }) },
+        snackbarHost = { SnackbarHost(snackbar) }
+    ) { pad ->
         Column(
             Modifier.padding(pad).padding(16.dp).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -47,7 +62,10 @@ fun HomeScreen(nav: NavController, vm: TimerViewModel = viewModel()) {
 
             SectionCard {
                 Column(Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(when (tab) { 0 -> "Focus timer"; 1 -> "Stopwatch"; else -> "Pomodoro" }, style = MaterialTheme.typography.titleMedium)
+                    SectionTitle(
+                        title = when (tab) { 0 -> "Focus timer"; 1 -> "Stopwatch"; else -> "Pomodoro" },
+                        subtitle = "Build consistency, one session at a time"
+                    )
                     Spacer(Modifier.height(16.dp))
                     TimerDial(progress, vm.format(remaining), state.paused)
                     Spacer(Modifier.height(16.dp))
@@ -73,12 +91,18 @@ fun HomeScreen(nav: NavController, vm: TimerViewModel = viewModel()) {
                             Button(onClick = {
                                 val type = when (tab) { 0 -> "focus"; 1 -> "stopwatch"; else -> "pomodoro" }
                                 vm.start(minutes * 60_000L, type, strict, tag)
-                            }) { Icon(Icons.Default.PlayArrow, null); Spacer(Modifier.width(4.dp)); Text("Start") }
+                                notify("$tag session started")
+                            }) { Icon(Icons.Default.PlayArrow, "Start"); Spacer(Modifier.width(4.dp)); Text("Start focus") }
                         } else {
-                            if (state.paused) Button(onClick = { vm.resume() }) { Icon(Icons.Default.PlayArrow, null); Text("Resume") }
-                            else Button(onClick = { vm.pause() }) { Icon(Icons.Default.Pause, null); Text("Pause") }
+                            if (state.paused) Button(onClick = { vm.resume(); notify("Session resumed") }) {
+                                Icon(Icons.Default.PlayArrow, "Resume"); Text("Resume")
+                            } else Button(onClick = { vm.pause(); notify("Session paused") }) {
+                                Icon(Icons.Default.Pause, "Pause"); Text("Pause")
+                            }
                             Spacer(Modifier.width(12.dp))
-                            OutlinedButton(onClick = { vm.stop() }, enabled = !strict) { Icon(Icons.Default.Stop, null); Text("Stop") }
+                            OutlinedButton(onClick = { vm.stop(); notify("Session stopped") }, enabled = !strict) {
+                                Icon(Icons.Default.Stop, "Stop"); Text("Stop")
+                            }
                         }
                     }
                 }
@@ -86,7 +110,7 @@ fun HomeScreen(nav: NavController, vm: TimerViewModel = viewModel()) {
 
             SectionCard {
                 Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.MusicNote, null)
+                    Icon(Icons.Default.MusicNote, "Focus music")
                     Spacer(Modifier.width(8.dp))
                     Text("Focus music", Modifier.weight(1f))
                     var enabled by remember { mutableStateOf(true) }
@@ -116,7 +140,12 @@ private fun TimerDial(progress: Float, time: String, paused: Boolean) {
             )
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(time, fontSize = 48.sp, fontWeight = FontWeight.Bold)
+            Text(
+                time,
+                style = MaterialTheme.typography.displayLarge.copy(fontFeatureSettings = "'tnum'"),
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
             Text(if (paused) "Paused" else "Ready / Running", color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
@@ -125,8 +154,8 @@ private fun TimerDial(progress: Float, time: String, paused: Boolean) {
 @Composable
 private fun DurationPicker(minutes: Int, onChange: (Int) -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-        IconButton(onClick = { onChange((minutes - 5).coerceAtLeast(1)) }) { Icon(Icons.Default.Remove, null) }
+        IconButton(onClick = { onChange((minutes - 5).coerceAtLeast(1)) }) { Icon(Icons.Default.Remove, "Decrease duration") }
         Text("$minutes min", fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-        IconButton(onClick = { onChange((minutes + 5).coerceAtMost(180)) }) { Icon(Icons.Default.Add, null) }
+        IconButton(onClick = { onChange((minutes + 5).coerceAtMost(180)) }) { Icon(Icons.Default.Add, "Increase duration") }
     }
 }

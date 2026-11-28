@@ -6,6 +6,9 @@ import android.provider.Settings
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -35,8 +38,8 @@ fun SettingsScreen() {
                     ToggleRow("Strict mode by default", strict) { scope.launch { prefs.set(Prefs.STRICT_MODE, it) } }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("Daily goal: $goal min", Modifier.weight(1f))
-                        IconButton(onClick = { scope.launch { prefs.setInt(Prefs.DAILY_GOAL_MIN, (goal - 15).coerceAtLeast(15)) } }) { Text("-") }
-                        IconButton(onClick = { scope.launch { prefs.setInt(Prefs.DAILY_GOAL_MIN, (goal + 15).coerceAtMost(480)) } }) { Text("+") }
+                        IconButton(onClick = { scope.launch { prefs.setInt(Prefs.DAILY_GOAL_MIN, (goal - 15).coerceAtLeast(15)) } }) { Icon(Icons.Default.Remove, "Decrease daily goal") }
+                        IconButton(onClick = { scope.launch { prefs.setInt(Prefs.DAILY_GOAL_MIN, (goal + 15).coerceAtMost(480)) } }) { Icon(Icons.Default.Add, "Increase daily goal") }
                     }
                 }
             }

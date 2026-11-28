@@ -24,6 +24,7 @@ import com.reassure.app.data.Prefs
 import com.reassure.app.data.db.BlockedAppEntity
 import com.reassure.app.data.db.DatabaseProvider
 import com.reassure.app.services.WebsiteVpnService
+import com.reassure.app.ui.components.SectionTitle
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -43,17 +44,20 @@ fun BlockScreen() {
     val filtered = apps.filter { it.label.contains(query, true) || it.pkg.contains(query, true) }
 
     var newSite by remember { mutableStateOf("") }
+    val snackbar = remember { SnackbarHostState() }
     val vpnLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == android.app.Activity.RESULT_OK) context.startService(Intent(context, WebsiteVpnService::class.java))
     }
 
-    Scaffold(topBar = { TopAppBar(title = { Text("Blocking & restrictions", fontWeight = FontWeight.Bold) }) }) { pad ->
+    Scaffold(
+        topBar = { TopAppBar(title = { Text("Blocking & restrictions", fontWeight = FontWeight.Bold) }) },
+        snackbarHost = { SnackbarHost(snackbar) }
+    ) { pad ->
         LazyColumn(Modifier.padding(pad).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             item {
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp)) {
-                        Text("Accessibility permission", style = MaterialTheme.typography.titleMedium)
-                        Text("Required to detect and block distracting apps and short-form content.")
+                        SectionTitle("Accessibility permission", "Required to detect and block distracting apps and short-form content.")
                         Spacer(Modifier.height(8.dp))
                         Button(onClick = { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }) {
                             Text("Open accessibility settings")
@@ -63,7 +67,7 @@ fun BlockScreen() {
             }
             item {
                 Column {
-                    Text("Blocked apps", style = MaterialTheme.typography.titleMedium)
+                    SectionTitle("Blocked apps", "Choose what stays out during focus")
                     OutlinedTextField(value = query, onValueChange = { query = it }, label = { Text("Search apps") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 }
             }
@@ -85,7 +89,7 @@ fun BlockScreen() {
             item {
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp)) {
-                        Text("Short-form content", style = MaterialTheme.typography.titleMedium)
+                        SectionTitle("Short-form content", "Reels, Shorts and Spotlight")
                         ToggleRow("Block Reels / Shorts / Spotlight", blockShorts) { scope.launch { prefs.set(Prefs.BLOCK_SHORTS, it) } }
                         ToggleRow("YouTube study mode (allowed channels only)", studyMode) { scope.launch { prefs.set(Prefs.STUDY_MODE_YT, it) } }
                     }
@@ -94,18 +98,29 @@ fun BlockScreen() {
             item {
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp)) {
-                        Text("Website blocking", style = MaterialTheme.typography.titleMedium)
-                        Text("Uses a local VPN filter to block DNS lookups for selected domains.", style = MaterialTheme.typography.bodySmall)
+                        SectionTitle("Website blocking", "Uses a local VPN filter to block DNS lookups for selected domains.")
                         Spacer(Modifier.height(8.dp))
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             OutlinedTextField(value = newSite, onValueChange = { newSite = it }, label = { Text("example.com") }, modifier = Modifier.weight(1f), singleLine = true)
                             IconButton(onClick = {
-                                if (newSite.isNotBlank()) scope.launch { dao.upsertWebsite(com.reassure.app.data.db.BlockedWebsiteEntity(newSite.trim())) ; newSite = "" }
-                            }) { Icon(Icons.Default.Add, null) }
+                                if (newSite.isNotBlank()) {
+                                    val domain = newSite.trim()
+                                    scope.launch {
+                                        dao.upsertWebsite(com.reassure.app.data.db.BlockedWebsiteEntity(domain))
+                                        snackbar.showSnackbar("Blocked $domain")
+                                    }
+                                    newSite = ""
+                                }
+                            }) { Icon(Icons.Default.Add, "Add website to blocklist") }
                         }
                         websites.forEach { w ->
                             ListItem(headlineContent = { Text(w.domain) }, trailingContent = {
-                                IconButton(onClick = { scope.launch { dao.removeWebsite(w.domain) } }) { Icon(Icons.Default.Delete, null) }
+                                IconButton(onClick = {
+                                    scope.launch {
+                                        dao.removeWebsite(w.domain)
+                                        snackbar.showSnackbar("Removed ${w.domain}")
+                                    }
+                                }) { Icon(Icons.Default.Delete, "Remove ${w.domain}") }
                             })
                         }
                         Button(onClick = {
