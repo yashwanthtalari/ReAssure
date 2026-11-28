@@ -39,7 +39,7 @@ class WebsiteVpnService : VpnService() {
         val input = FileInputStream(fd.fileDescriptor)
         val output = FileOutputStream(fd.fileDescriptor)
         Notifications.simple(this, Notifications.CHANNEL_BLOCK, "Website filter active", "Blocking configured domains", 3001)
-        startForeground(3001, Notifications.focusNotification(this, "Reassure filter", "Website filtering active", 100))
+        startForeground(3001, Notifications.focusNotification(this, "ReGain filter", "Website filtering active", 100))
 
         scope.launch {
             val blocked = dao.blockedWebsites().first().map { it.domain.lowercase(Locale.US) }.toSet()

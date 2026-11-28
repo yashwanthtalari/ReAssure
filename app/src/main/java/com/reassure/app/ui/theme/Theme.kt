@@ -1,54 +1,79 @@
 package com.reassure.app.ui.theme
 
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 
-private val White = Color(0xFFFFFFFF)
-private val NearBlack = Color(0xFF0A0A0A)
-private val Green = Color(0xFF2E7D32)
-private val GreenBright = Color(0xFF4ADE80)
-private val GreenSoft = Color(0xFF86EFAC)
-private val GreenDeep = Color(0xFF1B5E20)
+/** Product colours. Violet drives actions; green is reserved for success states. */
+object AppColors {
+    val Background = Color(0xFF0B0B0F)
+    val Surface = Color(0xFF111117)
+    val SurfaceVariant = Color(0xFF191921)
+    val Primary = Color(0xFF8B5CF6)
+    val PrimaryBright = Color(0xFFA78BFA)
+    val PrimaryContainer = Color(0xFF2E1F5A)
+    val OnPrimaryContainer = Color(0xFFEDE9FE)
+    val Success = Color(0xFF34D399)
+    val SuccessContainer = Color(0xFF0F3B2C)
+    val OnSuccessContainer = Color(0xFFB7F7DB)
+    val TextPrimary = Color(0xFFF7F7FA)
+    val TextSecondary = Color(0xFFB4B4C0)
+    val Outline = Color(0xFF3A3A46)
+    val OutlineVariant = Color(0xFF262630)
+    val Error = Color(0xFFFF6B6B)
+    val OnError = Color(0xFF2A0707)
+}
 
-/**
- * Reassure's single, fixed theme: near-black backgrounds, green controls and
- * white text everywhere. There is no light variant by design.
- */
-private val ReassureColors = darkColorScheme(
-    primary = Green,
-    onPrimary = White,
-    primaryContainer = GreenDeep,
-    onPrimaryContainer = White,
-    secondary = GreenBright,
-    onSecondary = NearBlack,
-    secondaryContainer = Green,
-    onSecondaryContainer = White,
-    tertiary = GreenSoft,
-    onTertiary = NearBlack,
-    tertiaryContainer = GreenDeep,
-    onTertiaryContainer = White,
-    background = NearBlack,
-    onBackground = White,
-    surface = Color(0xFF101010),
-    onSurface = White,
-    surfaceVariant = Color(0xFF1A1A1A),
-    onSurfaceVariant = White,
-    surfaceTint = Green,
-    outline = Color(0xFF3A3A3A),
-    outlineVariant = Color(0xFF2A2A2A),
-    error = Color(0xFFB3261E),
-    onError = White,
-    errorContainer = Color(0xFF8B0000),
-    onErrorContainer = White,
-    inverseSurface = White,
-    inverseOnSurface = NearBlack,
-    inversePrimary = Color(0xFF81C784),
-    scrim = Color(0xFF000000)
+private val ReGainColors = darkColorScheme(
+    primary = AppColors.Primary,
+    onPrimary = Color.White,
+    primaryContainer = AppColors.PrimaryContainer,
+    onPrimaryContainer = AppColors.OnPrimaryContainer,
+    secondary = AppColors.PrimaryBright,
+    onSecondary = AppColors.Background,
+    secondaryContainer = AppColors.PrimaryContainer,
+    onSecondaryContainer = AppColors.OnPrimaryContainer,
+    tertiary = AppColors.Success,
+    onTertiary = AppColors.Background,
+    tertiaryContainer = AppColors.SuccessContainer,
+    onTertiaryContainer = AppColors.OnSuccessContainer,
+    background = AppColors.Background,
+    onBackground = AppColors.TextPrimary,
+    surface = AppColors.Surface,
+    onSurface = AppColors.TextPrimary,
+    surfaceVariant = AppColors.SurfaceVariant,
+    onSurfaceVariant = AppColors.TextSecondary,
+    surfaceTint = AppColors.Primary,
+    outline = AppColors.Outline,
+    outlineVariant = AppColors.OutlineVariant,
+    error = AppColors.Error,
+    onError = AppColors.OnError,
+    errorContainer = Color(0xFF4A1414),
+    onErrorContainer = Color(0xFFFFD5D5),
+    inverseSurface = Color(0xFFEDE9FE),
+    inverseOnSurface = Color(0xFF15131A),
+    inversePrimary = AppColors.PrimaryBright,
+    scrim = Color(0xFF050509)
 )
 
+private val ReGainTypography = Typography(
+    displayLarge = TextStyle(fontWeight = FontWeight.SemiBold, letterSpacing = (-2).sp),
+    headlineLarge = TextStyle(fontWeight = FontWeight.SemiBold, letterSpacing = (-1).sp),
+    headlineMedium = TextStyle(fontWeight = FontWeight.SemiBold, letterSpacing = (-0.5).sp),
+    titleLarge = TextStyle(fontWeight = FontWeight.SemiBold),
+    titleMedium = TextStyle(fontWeight = FontWeight.SemiBold),
+    bodyLarge = TextStyle(lineHeight = 24.sp),
+    bodyMedium = TextStyle(lineHeight = 20.sp),
+    labelLarge = TextStyle(fontWeight = FontWeight.SemiBold)
+)
+
+/** ReGain's single fixed theme: deep charcoal, violet actions and readable white text. */
 @Composable
-fun ReassureTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = ReassureColors, content = content)
+fun ReGainTheme(content: @Composable () -> Unit) {
+    MaterialTheme(colorScheme = ReGainColors, typography = ReGainTypography, content = content)
 }

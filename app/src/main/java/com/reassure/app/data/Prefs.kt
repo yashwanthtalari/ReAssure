@@ -14,7 +14,6 @@ class Prefs(private val context: Context) {
         val STRICT_MODE = booleanPreferencesKey("strict_mode")
         val BLOCK_SHORTS = booleanPreferencesKey("block_shorts")
         val STUDY_MODE_YT = booleanPreferencesKey("study_mode_yt")
-        val MUSIC_ENABLED = booleanPreferencesKey("music_enabled")
         val PRO = booleanPreferencesKey("pro")
         val DAILY_GOAL_MIN = intPreferencesKey("daily_goal_min")
         val ACCESSIBILITY_ENABLED = booleanPreferencesKey("accessibility_enabled")
@@ -24,7 +23,6 @@ class Prefs(private val context: Context) {
     val strictMode: Flow<Boolean> = prefs.map { it[STRICT_MODE] ?: false }
     val blockShorts: Flow<Boolean> = prefs.map { it[BLOCK_SHORTS] ?: false }
     val studyModeYt: Flow<Boolean> = prefs.map { it[STUDY_MODE_YT] ?: false }
-    val musicEnabled: Flow<Boolean> = prefs.map { it[MUSIC_ENABLED] ?: true }
     val pro: Flow<Boolean> = prefs.map { it[PRO] ?: false }
     val dailyGoal: Flow<Int> = prefs.map { it[DAILY_GOAL_MIN] ?: 120 }
 

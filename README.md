@@ -1,15 +1,13 @@
-# Reassure — Study Timer for Focus
+# ReGain — Digital Wellbeing & Focus
 
 **Author:** Personal self-project for increasing focus and productivity  
-**Package:** `com.reassure.app`  
+**Package:** `com.reassure.app` (kept stable so existing installs keep their data)  
 **Version:** 1.0.0  
-**Platform:** Android 8.0 (API 26) and above  
+**Platform:** Android 8.0 (API 26) and above
 
-Reassure is an independent, working Android implementation of the digital-wellbeing
-features described in the ReGain technical investigation brief. It is **not** a copy of
-ReGain's proprietary source code; every module below is an original implementation that
-follows the documented *observable* behaviour and labels architectural guesses as
-hypotheses.
+ReGain is an original, working Android implementation of a digital-wellbeing feature
+set: focus sessions, blocking controls, screen-time insight and planning. It is a
+personal self-project and uses no proprietary source code or backend credentials.
 
 ---
 
@@ -17,16 +15,14 @@ hypotheses.
 
 | File | Description |
 |---|---|
-| `Reassure-v1.0.0-release.apk` | Signed release build (recommended) |
-| `Reassure-v1.0.0-debug.apk` | Debug build with tooling |
+| `ReGain-v1.0.0-release.apk` | Signed release build (recommended) |
+| `ReGain-v1.0.0-debug.apk` | Debug build with tooling |
 
 Both were installed and launched successfully on an Android 16 (API 37) emulator.
-The signed certificate is stored in `reassure.jks` (password / alias: `reassure123`).
-
-To install from your computer:
+The signing keystore `reassure.jks` is intentionally not committed to Git.
 
 ```bash
-adb install -r Reassure-v1.0.0-release.apk
+adb install -r ReGain-v1.0.0-release.apk
 ```
 
 On the phone, open **Settings → Security → Install unknown apps** for the app/file
@@ -37,55 +33,47 @@ manager you use, then tap the APK.
 ## What is implemented
 
 ### Focus management
-- **Focus timer** — duration picker (1–180 min), tag selection, strict-mode toggle.
-  Uses a monotonic end timestamp (`System.currentTimeMillis()` wall-clock anchor with
-  a foreground service ticking) rather than decrementing a variable, so it stays
-  accurate when the UI is suspended.
-- **Foreground service** (`FocusTimerService`) — keeps the active session alive,
-  publishes a progress notification, and survives process restarts. State is
-  persisted in `SharedPreferences` and rehydrated on cold start and after boot.
+- **Focus timer** — 1–180 min picker, tag selection and strict mode. Sessions use a
+  monotonic end timestamp so they stay accurate when the UI is suspended.
+- **Foreground service** — keeps the session alive, publishes progress and restores
+  state after process restart or reboot.
 - **Pause / Resume** — stores remaining duration and recomputes the end timestamp.
   Strict sessions disable the Stop control.
-- **Stopwatch and Pomodoro tabs** — share the same session engine; Pomodoro can be
-  configured through the duration picker and tagged like a normal session.
-- **Session history** — every start/completion/cancellation is written to Room.
+- **Stopwatch and Pomodoro tabs** — share the same session engine.
+- **Session history** — every start, completion and cancellation is written to Room.
 
 ### Blocking engine
-- **Installed-app picker** — queries the launcher apps, shows labels and package names,
-  and stores selected packages in Room.
-- **AccessibilityService** (`BlockingAccessibilityService`) — listens for window
-  changes, reads the foreground package, evaluates blocking rules during an active
-  session, and launches a full-screen `BlockingActivity` when a rule matches.
-- **Short-form detection** — inspects the visible accessibility node hierarchy for
-  Reels / Shorts / Spotlight related text and view IDs. This is explicitly a
-  *hypothesis* of ReGain-style behaviour and is fragile against app UI changes.
-- **Strict mode** — disables early exit in the UI and keeps restrictions active for
-  the whole session.
+- **Installed-app picker** — queries launcher apps and stores selected packages.
+- **Accessibility service** — detects foreground apps and launches a full-screen
+  block screen when a rule matches.
+- **Short-form detection** — inspects accessibility nodes for Reels / Shorts /
+  Spotlight signals. This is best-effort and fragile against target-app UI changes.
 - **Website blocking** — local `VpnService` that drops DNS queries for configured
   domains. Encrypted DNS, QUIC and IP-based bypasses are known limitations.
 
 ### Analytics and planning
-- **Screen time** — uses `UsageStatsManager` with `PACKAGE_USAGE_STATS`.
-- **Productive time / streaks / tag distribution** — derived from completed Room
-  sessions and daily aggregates.
-- **Schedule planner** — creates one-off, daily and weekly sessions with an
-  `AlarmManager` reminder that starts a focus session automatically.
-- **Rooms** — local demonstration model of create / join / live state / leaderboard.
-  A production build would connect to an authoritative WebSocket or Firestore backend.
+- **Screen time** — `UsageStatsManager` with user-granted `PACKAGE_USAGE_STATS`.
+- **Productive time / streaks / tag distribution** — derived from completed sessions.
+- **Schedule planner** — one-off, daily and weekly sessions with an `AlarmManager`
+  reminder that starts a focus session automatically.
+- **Rooms** — an explicitly labelled local demonstration of create / join / live
+  state / leaderboard. It is not a live server.
 
-### Others
-- **Theme** — fixed dark theme with a near-black background, green controls/buttons and white text across every screen.
-- **Focus music** — toggle in the UI (media hook prepared via Media3 dependencies).
-- **Rega companion** — rule-based reminder copy shown in Settings.
-- **Subscription** — demo Pro flag; production must validate Google Play Billing
-  purchase tokens server-side.
+### Design system
+- Deep charcoal backgrounds, violet primary actions and subtle green success states.
+- Reusable tokens (`Spacing`, `Radius`, `IconSize`) and components (`AppScreen`,
+  `SectionCard`, `PrimaryButton`, `SecondaryButton`, `StatusPill`, `SwitchRow`,
+  `EmptyState`, `ConfirmDialog`, `MetricTile`).
+- Consistent navigation, iconography, typography, spacing and interaction feedback.
+- No placeholder controls: demo features are labelled as demos, and the unused
+  focus-music toggle was removed.
 
 ---
 
 ## Architecture map
 
 ```
-UI (Jetpack Compose + Navigation)
+UI (Jetpack Compose + Navigation + shared design system)
         │
         ├── ViewModels / StateFlow ──── SessionManager (timer state)
         │                                     │
@@ -117,9 +105,9 @@ UI (Jetpack Compose + Navigation)
 | `QUERY_ALL_PACKAGES` | Populating the app blocklist |
 | `BIND_VPN_SERVICE` | Local website filter |
 | `RECEIVE_BOOT_COMPLETED` | Restoring an active session after reboot |
-| `INTERNET` | Backend-ready networking (rooms/billing) |
+| `INTERNET` | Backend-ready networking |
 
-Permissions requiring a user toggle are exposed as buttons in **Settings** and **Block**.
+Permissions requiring a user toggle are exposed as buttons in **Settings** and **Controls**.
 
 ---
 
@@ -141,14 +129,12 @@ Outputs:
 
 ## Honest limitations
 
-1. No proprietary ReGain code, API endpoints or backend credentials are used.
-2. Multiplayer rooms are a local client-side simulation, not a live server.
-3. Subscription unlock is a demo flag, not real Play Billing validation.
-4. Short-form detection depends on accessibility text/IDs and will need updates when
+1. Rooms are a local client-side simulation, not a live server.
+2. Subscription unlock is a demo flag, not real Play Billing validation.
+3. Short-form detection depends on accessibility text/IDs and needs updates when
    target apps change their UI.
-5. DNS-based website filtering cannot see URLs inside HTTPS/QUIC or encrypted DNS.
-6. Uninstall prevention is not implemented: ordinary apps cannot guarantee it, and
+4. DNS-based website filtering cannot see URLs inside HTTPS/QUIC or encrypted DNS.
+5. Uninstall prevention is not implemented: ordinary apps cannot guarantee it, and
    device-owner provisioning is outside the scope of a sideloaded APK.
 
-These limitations are deliberate and match the evidence boundaries in the investigation
-plan.
+These limitations are deliberate and surfaced in the UI where users can see them.

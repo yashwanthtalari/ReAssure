@@ -1,5 +1,5 @@
 <resources>
-    <color name="ic_launcher_background">#1E3A5F</color>
-    <color name="purple_500">#6200EE</color>
-    <color name="teal_200">#03DAC5</color>
+    <color name="ic_launcher_background">#7C3AED</color>
+    <color name="violet_primary">#8B5CF6</color>
+    <color name="success_green">#34D399</color>
 </resources>

@@ -125,7 +125,7 @@ class FocusTimerService : Service() {
         val total = s.durationMs.coerceAtLeast(1)
         val progress = (((total - remaining) * 100) / total).toInt().coerceIn(0, 100)
         val text = formatDuration(remaining)
-        startForeground(NOTIFICATION_ID, Notifications.focusNotification(this, "Reassure focus", text, progress))
+        startForeground(NOTIFICATION_ID, Notifications.focusNotification(this, "ReGain focus", text, progress))
     }
 
     private fun formatDuration(ms: Long): String {

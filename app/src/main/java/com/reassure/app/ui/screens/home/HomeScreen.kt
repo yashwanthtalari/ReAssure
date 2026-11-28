@@ -6,7 +6,11 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -19,11 +23,17 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
+import com.reassure.app.ui.components.AppScreen
+import com.reassure.app.ui.components.PrimaryButton
+import com.reassure.app.ui.components.SecondaryButton
 import com.reassure.app.ui.components.SectionCard
 import com.reassure.app.ui.components.SectionTitle
+import com.reassure.app.ui.components.Spacing
+import com.reassure.app.ui.components.StatusPill
+import com.reassure.app.ui.components.Stepper
+import com.reassure.app.ui.components.PillTone
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -33,10 +43,12 @@ fun HomeScreen(nav: NavController, vm: TimerViewModel = viewModel()) {
     var minutes by remember { mutableIntStateOf(25) }
     var strict by remember { mutableStateOf(false) }
     var tag by remember { mutableStateOf("Study") }
+
     val remaining by vm.remaining.collectAsState()
     val state by vm.state.collectAsState()
     val total = if (state.durationMs > 0) state.durationMs else minutes * 60_000L
     val progress by animateFloatAsState(if (total > 0) (remaining.toFloat() / total) else 1f)
+
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
@@ -46,75 +58,136 @@ fun HomeScreen(nav: NavController, vm: TimerViewModel = viewModel()) {
         scope.launch { snackbar.showSnackbar(message) }
     }
 
-    Scaffold(
-        topBar = { TopAppBar(title = { Text("Reassure", fontWeight = FontWeight.Bold) }) },
-        snackbarHost = { SnackbarHost(snackbar) }
-    ) { pad ->
+    AppScreen(title = "ReGain", snackbarHostState = snackbar) { padding ->
         Column(
-            Modifier.padding(pad).padding(16.dp).verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            Modifier
+                .padding(padding)
+                .padding(horizontal = Spacing.Lg, vertical = Spacing.Lg)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(Spacing.Lg)
         ) {
-            TabRow(selectedTabIndex = tab) {
-                listOf("Focus", "Stopwatch", "Pomodoro").forEachIndexed { i, t ->
-                    Tab(selected = tab == i, onClick = { tab = i }, text = { Text(t) })
+            SectionTitle("Focus session", "Choose a mode, then protect one block of time.")
+
+            SectionCard {
+                TabRow(
+                    selectedTabIndex = tab,
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                    contentColor = MaterialTheme.colorScheme.primary
+                ) {
+                    listOf("Focus", "Stopwatch", "Pomodoro").forEachIndexed { i, label ->
+                        Tab(
+                            selected = tab == i,
+                            onClick = { tab = i },
+                            selectedContentColor = MaterialTheme.colorScheme.primary,
+                            unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            text = { Text(label, style = MaterialTheme.typography.labelLarge) }
+                        )
+                    }
                 }
             }
 
-            SectionCard {
-                Column(Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            SectionCard(accent = true) {
+                Column(
+                    Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(Spacing.Md)
+                ) {
                     SectionTitle(
-                        title = when (tab) { 0 -> "Focus timer"; 1 -> "Stopwatch"; else -> "Pomodoro" },
+                        title = when (tab) {
+                            0 -> "Focus timer"
+                            1 -> "Stopwatch"
+                            else -> "Pomodoro"
+                        },
                         subtitle = "Build consistency, one session at a time"
                     )
-                    Spacer(Modifier.height(16.dp))
+
+                    val status = when {
+                        state.running && state.paused -> "Paused" to PillTone.Warning
+                        state.running -> "In progress" to PillTone.Primary
+                        else -> "Ready" to PillTone.Neutral
+                    }
+                    StatusPill(status.first, status.second)
+
                     TimerDial(progress, vm.format(remaining), state.paused)
-                    Spacer(Modifier.height(16.dp))
+
                     if (!state.running) {
-                        DurationPicker(minutes, { minutes = it })
-                        Spacer(Modifier.height(8.dp))
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                            FilterChip(selected = tag == "Study", onClick = { tag = "Study" }, label = { Text("Study") })
-                            Spacer(Modifier.width(8.dp))
-                            FilterChip(selected = tag == "Work", onClick = { tag = "Work" }, label = { Text("Work") })
-                            Spacer(Modifier.width(8.dp))
-                            FilterChip(selected = tag == "Reading", onClick = { tag = "Reading" }, label = { Text("Reading") })
+                        Stepper(
+                            value = "$minutes min",
+                            onDecrease = { minutes = (minutes - 5).coerceAtLeast(1) },
+                            onIncrease = { minutes = (minutes + 5).coerceAtMost(180) },
+                            decreaseLabel = "Decrease duration",
+                            increaseLabel = "Increase duration",
+                            modifier = Modifier.fillMaxWidth()
+                        )
+
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            listOf("Study", "Work", "Reading").forEachIndexed { index, item ->
+                                if (index > 0) Spacer(Modifier.width(Spacing.Sm))
+                                FilterChip(
+                                    selected = tag == item,
+                                    onClick = { tag = item },
+                                    label = { Text(item, style = MaterialTheme.typography.labelLarge) }
+                                )
+                            }
                         }
-                        Spacer(Modifier.height(8.dp))
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Start) {
+
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
                             Checkbox(checked = strict, onCheckedChange = { strict = it })
-                            Text("Strict mode (no early exit)")
+                            Text("Strict mode — no early exit", style = MaterialTheme.typography.bodyMedium)
                         }
                     }
-                    Spacer(Modifier.height(12.dp))
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                        if (!state.running) {
-                            Button(onClick = {
-                                val type = when (tab) { 0 -> "focus"; 1 -> "stopwatch"; else -> "pomodoro" }
+
+                    if (!state.running) {
+                        PrimaryButton(
+                            text = "Start session",
+                            icon = Icons.Default.PlayArrow,
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = {
+                                val type = when (tab) {
+                                    0 -> "focus"
+                                    1 -> "stopwatch"
+                                    else -> "pomodoro"
+                                }
                                 vm.start(minutes * 60_000L, type, strict, tag)
                                 notify("$tag session started")
-                            }) { Icon(Icons.Default.PlayArrow, "Start"); Spacer(Modifier.width(4.dp)); Text("Start focus") }
-                        } else {
-                            if (state.paused) Button(onClick = { vm.resume(); notify("Session resumed") }) {
-                                Icon(Icons.Default.PlayArrow, "Resume"); Text("Resume")
-                            } else Button(onClick = { vm.pause(); notify("Session paused") }) {
-                                Icon(Icons.Default.Pause, "Pause"); Text("Pause")
                             }
-                            Spacer(Modifier.width(12.dp))
-                            OutlinedButton(onClick = { vm.stop(); notify("Session stopped") }, enabled = !strict) {
-                                Icon(Icons.Default.Stop, "Stop"); Text("Stop")
+                        )
+                    } else {
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(Spacing.Md)
+                        ) {
+                            if (state.paused) {
+                                PrimaryButton(
+                                    text = "Resume",
+                                    icon = Icons.Default.PlayArrow,
+                                    modifier = Modifier.weight(1f),
+                                    onClick = { vm.resume(); notify("Session resumed") }
+                                )
+                            } else {
+                                PrimaryButton(
+                                    text = "Pause",
+                                    icon = Icons.Default.Pause,
+                                    modifier = Modifier.weight(1f),
+                                    onClick = { vm.pause(); notify("Session paused") }
+                                )
                             }
+                            SecondaryButton(
+                                text = "Stop",
+                                icon = Icons.Default.Stop,
+                                modifier = Modifier.weight(1f),
+                                enabled = !strict,
+                                onClick = { vm.stop(); notify("Session stopped") }
+                            )
                         }
                     }
-                }
-            }
-
-            SectionCard {
-                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.MusicNote, "Focus music")
-                    Spacer(Modifier.width(8.dp))
-                    Text("Focus music", Modifier.weight(1f))
-                    var enabled by remember { mutableStateOf(true) }
-                    Switch(checked = enabled, onCheckedChange = { enabled = it })
                 }
             }
         }
@@ -123,39 +196,44 @@ fun HomeScreen(nav: NavController, vm: TimerViewModel = viewModel()) {
 
 @Composable
 private fun TimerDial(progress: Float, time: String, paused: Boolean) {
+    val track = MaterialTheme.colorScheme.outlineVariant
+    val indicator = if (paused) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.primary
     Box(Modifier.size(220.dp), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
             val stroke = 14.dp.toPx()
+            val arcBox = Size(size.width - stroke, size.height - stroke)
+            val offset = Offset(stroke / 2, stroke / 2)
             drawArc(
-                color = androidx.compose.ui.graphics.Color(0xFF2A2A2A),
-                startAngle = -90f, sweepAngle = 360f, useCenter = false,
-                topLeft = Offset(stroke / 2, stroke / 2),
-                size = Size(size.width - stroke, size.height - stroke), style = Stroke(stroke)
+                color = track,
+                startAngle = -90f,
+                sweepAngle = 360f,
+                useCenter = false,
+                topLeft = offset,
+                size = arcBox,
+                style = Stroke(stroke)
             )
             drawArc(
-                color = if (paused) androidx.compose.ui.graphics.Color(0xFF4ADE80) else androidx.compose.ui.graphics.Color(0xFF2E7D32),
-                startAngle = -90f, sweepAngle = 360f * progress, useCenter = false,
-                topLeft = Offset(stroke / 2, stroke / 2),
-                size = Size(size.width - stroke, size.height - stroke), style = Stroke(stroke, cap = StrokeCap.Round)
+                color = indicator,
+                startAngle = -90f,
+                sweepAngle = 360f * progress,
+                useCenter = false,
+                topLeft = offset,
+                size = arcBox,
+                style = Stroke(stroke, cap = StrokeCap.Round)
             )
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
                 time,
                 style = MaterialTheme.typography.displayLarge.copy(fontFeatureSettings = "'tnum'"),
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface
             )
-            Text(if (paused) "Paused" else "Ready / Running", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                if (paused) "Paused" else "Time remaining",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
-    }
-}
-
-@Composable
-private fun DurationPicker(minutes: Int, onChange: (Int) -> Unit) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-        IconButton(onClick = { onChange((minutes - 5).coerceAtLeast(1)) }) { Icon(Icons.Default.Remove, "Decrease duration") }
-        Text("$minutes min", fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-        IconButton(onClick = { onChange((minutes + 5).coerceAtMost(180)) }) { Icon(Icons.Default.Add, "Increase duration") }
     }
 }
