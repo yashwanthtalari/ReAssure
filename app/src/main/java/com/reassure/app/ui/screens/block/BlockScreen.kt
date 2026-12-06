@@ -3,7 +3,6 @@ package com.reassure.app.ui.screens.block
 import android.content.Context
 import android.content.Intent
 import android.net.VpnService
-import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
@@ -24,10 +23,15 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.reassure.app.data.db.BlockedAppEntity
 import com.reassure.app.data.db.BlockedWebsiteEntity
 import com.reassure.app.data.repository.AssuredRepository
 import com.reassure.app.services.WebsiteVpnService
+import com.reassure.app.util.PermissionIntents
+import com.reassure.app.util.PermissionStatus
 import com.reassure.app.ui.components.AppScreen
 import com.reassure.app.ui.components.ConfirmDialog
 import com.reassure.app.ui.components.EmptyState
@@ -43,6 +47,7 @@ import com.reassure.app.ui.components.Spacing
 import com.reassure.app.ui.components.StatusPill
 import com.reassure.app.ui.components.SwitchRow
 import com.reassure.app.ui.state.UiState
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -55,7 +60,21 @@ fun BlockScreen() {
     val blockedState by repository.blockedApps.collectAsState(UiState(emptyList<BlockedAppEntity>()))
     val websitesState by repository.websites.collectAsState(UiState(emptyList<BlockedWebsiteEntity>()))
     val blockShorts by repository.blockShorts.collectAsState(initial = false)
-    val studyMode by repository.studyModeYt.collectAsState(initial = false)
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var permissions by remember { mutableStateOf(PermissionStatus.read(context)) }
+    var vpnRunning by remember { mutableStateOf(WebsiteVpnService.isRunning) }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                permissions = PermissionStatus.read(context)
+                vpnRunning = WebsiteVpnService.isRunning
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     var query by remember { mutableStateOf("") }
     val apps = remember { installedApps(context) }
@@ -65,7 +84,14 @@ fun BlockScreen() {
     var siteToRemove by remember { mutableStateOf<BlockedWebsiteEntity?>(null) }
     val snackbar = remember { SnackbarHostState() }
     val vpnLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        if (result.resultCode == android.app.Activity.RESULT_OK) context.startService(Intent(context, WebsiteVpnService::class.java))
+        if (result.resultCode == android.app.Activity.RESULT_OK) {
+            context.startForegroundService(Intent(context, WebsiteVpnService::class.java))
+            scope.launch {
+                delay(500)
+                vpnRunning = WebsiteVpnService.isRunning
+                permissions = PermissionStatus.read(context)
+            }
+        }
     }
 
     AppScreen(title = "Controls", snackbarHostState = snackbar) { padding ->
@@ -79,9 +105,15 @@ fun BlockScreen() {
             item {
                 PermissionCTA(
                     title = "Accessibility permission",
-                    description = "Required to detect distracting apps and short-form content.",
-                    buttonLabel = "Open accessibility settings",
-                    onClick = { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+                    description = if (permissions.accessibility) {
+                        "Enabled. Assured Focus can detect restricted apps while a session runs."
+                    } else {
+                        "Required to detect distracting apps and short-form content during focus."
+                    },
+                    buttonLabel = if (permissions.accessibility) "Open accessibility settings" else "Enable accessibility",
+                    status = if (permissions.accessibility) "Enabled" else "Required",
+                    statusTone = if (permissions.accessibility) PillTone.Success else PillTone.Warning,
+                    onClick = { context.startActivity(PermissionIntents.accessibility()) }
                 )
             }
 
@@ -152,20 +184,29 @@ fun BlockScreen() {
                                 checked = blockShorts,
                                 onChange = { scope.launch { repository.setBlockShorts(it) } }
                             )
-                            SwitchRow(
-                                label = "YouTube study mode",
-                                subtitle = "Allow only channels you chose",
-                                checked = studyMode,
-                                onChange = { scope.launch { repository.setStudyModeYt(it) } }
-                            )
                         }
                     }
 
                     item {
                         SectionCard {
-                            SectionTitle("Website filtering", "Local DNS filter for selected domains")
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                SectionTitle("Website filtering", "Local DNS filter for selected domains")
+                                StatusPill(
+                                    if (vpnRunning) "Filter running" else "Filter off",
+                                    if (vpnRunning) PillTone.Success else PillTone.Neutral
+                                )
+                            }
                             Spacer(Modifier.height(Spacing.Sm))
-                            StatusPill("On-device VPN", PillTone.Neutral)
+                            Text(
+                                "Only DNS lookups for the domains below are dropped on this device. " +
+                                    "Encrypted DNS, IPv6 and VPN-off periods bypass the filter.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                             Spacer(Modifier.height(Spacing.Md))
                             Row(
                                 Modifier.fillMaxWidth(),
@@ -215,14 +256,38 @@ fun BlockScreen() {
                             }
 
                             Spacer(Modifier.height(Spacing.Sm))
-                            PrimaryButton(
-                                text = "Start website filter",
-                                onClick = {
-                                    val intent = VpnService.prepare(context)
-                                    if (intent != null) vpnLauncher.launch(intent)
-                                    else context.startService(Intent(context, WebsiteVpnService::class.java))
-                                }
-                            )
+                            if (vpnRunning) {
+                                SecondaryButton(
+                                    text = "Stop website filter",
+                                    modifier = Modifier.fillMaxWidth(),
+                                    onClick = {
+                                        context.startService(
+                                            Intent(context, WebsiteVpnService::class.java)
+                                                .setAction(WebsiteVpnService.ACTION_STOP)
+                                        )
+                                        vpnRunning = false
+                                    }
+                                )
+                            } else {
+                                PrimaryButton(
+                                    text = "Start website filter",
+                                    modifier = Modifier.fillMaxWidth(),
+                                    onClick = {
+                                        val intent = VpnService.prepare(context)
+                                        if (intent != null) {
+                                            vpnLauncher.launch(intent)
+                                        } else {
+                                            context.startForegroundService(
+                                                Intent(context, WebsiteVpnService::class.java)
+                                            )
+                                            scope.launch {
+                                                delay(500)
+                                                vpnRunning = WebsiteVpnService.isRunning
+                                            }
+                                        }
+                                    }
+                                )
+                            }
                         }
                     }
                 }
@@ -252,6 +317,7 @@ private fun installedApps(context: Context): List<AppInfo> {
     val intent = Intent(Intent.ACTION_MAIN).apply { addCategory(Intent.CATEGORY_LAUNCHER) }
     return pm.queryIntentActivities(intent, 0)
         .map { AppInfo(it.activityInfo.packageName, it.loadLabel(pm).toString()) }
+        .filter { it.pkg != context.packageName }
         .distinctBy { it.pkg }
         .sortedBy { it.label }
 }

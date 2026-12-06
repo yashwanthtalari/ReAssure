@@ -6,6 +6,7 @@ import com.reassure.app.data.db.BlockedAppEntity
 import com.reassure.app.data.db.BlockedWebsiteEntity
 import com.reassure.app.data.db.DatabaseProvider
 import com.reassure.app.data.db.ScheduleEntity
+import com.reassure.app.data.schedule.ScheduleAlarms
 import com.reassure.app.ui.state.UiState
 import com.reassure.app.ui.state.asUiState
 import kotlinx.coroutines.flow.Flow
@@ -50,6 +51,14 @@ class AssuredRepository(context: Context) {
     suspend fun addWebsite(domain: String) = dao.upsertWebsite(BlockedWebsiteEntity(domain))
     suspend fun removeWebsite(domain: String) = dao.removeWebsite(domain)
 
-    suspend fun addSchedule(schedule: ScheduleEntity): Long = dao.insertSchedule(schedule)
-    suspend fun removeSchedule(id: Long) = dao.deleteSchedule(id)
+    suspend fun addSchedule(schedule: ScheduleEntity): Long {
+        val id = dao.insertSchedule(schedule)
+        ScheduleAlarms.schedule(appContext, schedule.copy(id = id))
+        return id
+    }
+
+    suspend fun removeSchedule(id: Long) {
+        ScheduleAlarms.cancel(appContext, id)
+        dao.deleteSchedule(id)
+    }
 }

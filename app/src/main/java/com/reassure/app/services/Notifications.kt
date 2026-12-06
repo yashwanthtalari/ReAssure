@@ -17,13 +17,13 @@ object Notifications {
 
     fun ensureChannels(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
-        val nm = context.getSystemService(NotificationManager::class.java)
+        val manager = context.getSystemService(NotificationManager::class.java) ?: return
         val channels = listOf(
             NotificationChannel(CHANNEL_FOCUS, "Focus session", NotificationManager.IMPORTANCE_LOW),
             NotificationChannel(CHANNEL_REMINDER, "Reminders", NotificationManager.IMPORTANCE_HIGH),
             NotificationChannel(CHANNEL_BLOCK, "Restrictions", NotificationManager.IMPORTANCE_HIGH)
         )
-        channels.forEach { nm.createNotificationChannel(it) }
+        channels.forEach { manager.createNotificationChannel(it) }
     }
 
     fun openAppIntent(context: Context): PendingIntent {
@@ -34,28 +34,71 @@ object Notifications {
         return PendingIntent.getActivity(context, 0, intent, flags)
     }
 
-    fun focusNotification(context: Context, title: String, text: String, progress: Int): android.app.Notification {
+    fun focusNotification(
+        context: Context,
+        title: String,
+        text: String,
+        progress: Int,
+        showStop: Boolean = true,
+        indeterminate: Boolean = false
+    ): android.app.Notification {
         ensureChannels(context)
-        return NotificationCompat.Builder(context, CHANNEL_FOCUS)
+        val stopIntent = Intent(context, FocusTimerService::class.java).apply {
+            action = FocusTimerService.ACTION_STOP
+        }
+        val stopPending = PendingIntent.getService(
+            context,
+            2,
+            stopIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val builder = NotificationCompat.Builder(context, CHANNEL_FOCUS)
             .setSmallIcon(R.drawable.ic_stat_focus)
             .setContentTitle(title)
             .setContentText(text)
             .setOnlyAlertOnce(true)
             .setOngoing(true)
-            .setProgress(100, progress, false)
             .setContentIntent(openAppIntent(context))
+        if (indeterminate) {
+            builder.setProgress(0, 0, true)
+        } else {
+            builder.setProgress(100, progress.coerceIn(0, 100), false)
+        }
+        if (showStop) builder.addAction(R.drawable.ic_stat_focus, "Stop", stopPending)
+        return builder.build()
+    }
+
+    fun vpnNotification(context: Context, text: String): android.app.Notification {
+        ensureChannels(context)
+        val stopIntent = Intent(context, WebsiteVpnService::class.java).apply {
+            action = WebsiteVpnService.ACTION_STOP
+        }
+        val stopPending = PendingIntent.getService(
+            context,
+            3,
+            stopIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        return NotificationCompat.Builder(context, CHANNEL_BLOCK)
+            .setSmallIcon(R.drawable.ic_stat_focus)
+            .setContentTitle("Assured Focus filter")
+            .setContentText(text)
+            .setOnlyAlertOnce(true)
+            .setOngoing(true)
+            .setContentIntent(openAppIntent(context))
+            .addAction(R.drawable.ic_stat_focus, "Stop", stopPending)
             .build()
     }
 
     fun simple(context: Context, channel: String, title: String, text: String, id: Int) {
         ensureChannels(context)
-        val n = NotificationCompat.Builder(context, channel)
+        val notification = NotificationCompat.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_stat_focus)
             .setContentTitle(title)
             .setContentText(text)
             .setAutoCancel(true)
             .setContentIntent(openAppIntent(context))
             .build()
-        context.getSystemService(NotificationManager::class.java).notify(id, n)
+        context.getSystemService(NotificationManager::class.java)?.notify(id, notification)
     }
 }

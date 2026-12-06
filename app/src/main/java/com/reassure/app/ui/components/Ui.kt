@@ -329,10 +329,22 @@ fun PermissionCTA(
     buttonLabel: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    icon: ImageVector = Icons.Default.Settings
+    icon: ImageVector = Icons.Default.Settings,
+    status: String? = null,
+    statusTone: PillTone = PillTone.Neutral
 ) {
     SectionCard(modifier) {
-        SectionTitle(title, description)
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.Top
+        ) {
+            SectionTitle(title, description, Modifier.weight(1f))
+            if (status != null) {
+                Spacer(Modifier.width(Spacing.Sm))
+                StatusPill(status, statusTone)
+            }
+        }
         Spacer(Modifier.height(Spacing.Md))
         SecondaryButton(buttonLabel, onClick, icon = icon)
     }

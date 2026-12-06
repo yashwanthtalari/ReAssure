@@ -25,7 +25,13 @@ class TimerViewModel(app: Application) : AndroidViewModel(app) {
             while (isActive) {
                 val s = SessionManager.current()
                 _state.value = s
-                _remaining.value = if (s.running && !s.paused) (s.endEpochMs - System.currentTimeMillis()).coerceAtLeast(0) else s.remainingMs
+                _remaining.value = when {
+                    !s.running -> 0L
+                    s.paused -> s.remainingMs
+                    s.type == "stopwatch" ->
+                        (System.currentTimeMillis() - s.startEpochMs).coerceAtLeast(0L)
+                    else -> (s.endEpochMs - System.currentTimeMillis()).coerceAtLeast(0L)
+                }
                 delay(250)
             }
         }
@@ -38,7 +44,15 @@ class TimerViewModel(app: Application) : AndroidViewModel(app) {
     fun resume() { FocusTimerService.command(getApplication(), FocusTimerService.ACTION_RESUME) }
     fun stop() { FocusTimerService.command(getApplication(), FocusTimerService.ACTION_STOP) }
     fun format(ms: Long): String {
-        val s = (ms / 1000).coerceAtLeast(0)
-        return "%02d:%02d".format(s / 60, s % 60)
+        val totalSeconds = (ms / 1000).coerceAtLeast(0)
+        return if (totalSeconds >= 3600) {
+            "%d:%02d:%02d".format(
+                totalSeconds / 3600,
+                (totalSeconds % 3600) / 60,
+                totalSeconds % 60
+            )
+        } else {
+            "%02d:%02d".format(totalSeconds / 60, totalSeconds % 60)
+        }
     }
 }

@@ -47,15 +47,25 @@ fun HomeScreen(nav: NavController, vm: TimerViewModel = viewModel()) {
 
     var tab by remember { mutableIntStateOf(0) }
     var minutes by remember { mutableIntStateOf(25) }
-    var strict by remember { mutableStateOf(false) }
+    var strictOverride by remember { mutableStateOf<Boolean?>(null) }
     var tag by remember { mutableStateOf("Study") }
 
     val remaining by vm.remaining.collectAsState()
     val state by vm.state.collectAsState()
     val sessionState by repository.sessions.collectAsState(UiState(emptyList<FocusSessionEntity>()))
     val goal by repository.dailyGoal.collectAsState(120)
+    val defaultStrict by repository.strictMode.collectAsState(initial = false)
+    val stopwatch = tab == 1
+    val strict = !stopwatch && (strictOverride ?: defaultStrict)
     val total = if (state.durationMs > 0) state.durationMs else minutes * 60_000L
-    val progress by animateFloatAsState(if (total > 0) (remaining.toFloat() / total) else 1f)
+    val progress by animateFloatAsState(
+        when {
+            state.running && state.type == "stopwatch" ->
+                (remaining % 60_000L).toFloat() / 60_000f
+            total > 0 -> (remaining.toFloat() / total).coerceIn(0f, 1f)
+            else -> 1f
+        }
+    )
 
     val todayMinutes = FocusInsights.completedMinutesToday(sessionState.data)
     val lastSession = FocusInsights.lastCompletedSession(sessionState.data)
@@ -88,7 +98,10 @@ fun HomeScreen(nav: NavController, vm: TimerViewModel = viewModel()) {
                     listOf("Focus", "Stopwatch", "Pomodoro").forEachIndexed { i, label ->
                         Tab(
                             selected = tab == i,
-                            onClick = { tab = i },
+                            onClick = {
+                                tab = i
+                                if (i == 2) minutes = 25
+                            },
                             selectedContentColor = MaterialTheme.colorScheme.primary,
                             unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                             text = { Text(label, style = MaterialTheme.typography.labelLarge) }
@@ -119,32 +132,43 @@ fun HomeScreen(nav: NavController, vm: TimerViewModel = viewModel()) {
                     }
                     StatusPill(status.first, status.second)
 
-                    TimerDial(progress, vm.format(remaining), state.paused)
+                    TimerDial(
+                        progress = progress,
+                        time = vm.format(remaining),
+                        paused = state.paused,
+                        label = when {
+                            state.paused -> "Paused"
+                            state.running && state.type == "stopwatch" -> "Elapsed"
+                            else -> "Time remaining"
+                        }
+                    )
 
                     if (!state.running) {
-                        Text("Quick presets", style = MaterialTheme.typography.labelLarge)
-                        Row(
-                            Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.Center
-                        ) {
-                            listOf(15, 25, 50, 90).forEachIndexed { index, preset ->
-                                if (index > 0) Spacer(Modifier.width(Spacing.Sm))
-                                FilterChip(
-                                    selected = minutes == preset,
-                                    onClick = { minutes = preset },
-                                    label = { Text("$preset m", style = MaterialTheme.typography.labelLarge) }
-                                )
+                        if (!stopwatch) {
+                            Text("Quick presets", style = MaterialTheme.typography.labelLarge)
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.Center
+                            ) {
+                                listOf(15, 25, 50, 90).forEachIndexed { index, preset ->
+                                    if (index > 0) Spacer(Modifier.width(Spacing.Sm))
+                                    FilterChip(
+                                        selected = minutes == preset,
+                                        onClick = { minutes = preset },
+                                        label = { Text("$preset m", style = MaterialTheme.typography.labelLarge) }
+                                    )
+                                }
                             }
-                        }
 
-                        Stepper(
-                            value = "$minutes min",
-                            onDecrease = { minutes = (minutes - 5).coerceAtLeast(1) },
-                            onIncrease = { minutes = (minutes + 5).coerceAtMost(180) },
-                            decreaseLabel = "Decrease duration",
-                            increaseLabel = "Increase duration",
-                            modifier = Modifier.fillMaxWidth()
-                        )
+                            Stepper(
+                                value = "$minutes min",
+                                onDecrease = { minutes = (minutes - 5).coerceAtLeast(1) },
+                                onIncrease = { minutes = (minutes + 5).coerceAtMost(180) },
+                                decreaseLabel = "Decrease duration",
+                                increaseLabel = "Increase duration",
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
 
                         Row(
                             Modifier.fillMaxWidth(),
@@ -165,8 +189,18 @@ fun HomeScreen(nav: NavController, vm: TimerViewModel = viewModel()) {
                             Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Checkbox(checked = strict, onCheckedChange = { strict = it })
-                            Text("Strict mode — no early exit", style = MaterialTheme.typography.bodyMedium)
+                            Checkbox(
+                                checked = strict,
+                                onCheckedChange = { strictOverride = it },
+                                enabled = !stopwatch
+                            )
+                            Text(
+                                if (stopwatch) "Strict mode is unavailable for stopwatches"
+                                else "Strict mode — no early exit",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = if (stopwatch) MaterialTheme.colorScheme.onSurfaceVariant
+                                else MaterialTheme.colorScheme.onSurface
+                            )
                         }
                     }
 
@@ -181,7 +215,8 @@ fun HomeScreen(nav: NavController, vm: TimerViewModel = viewModel()) {
                                     1 -> "stopwatch"
                                     else -> "pomodoro"
                                 }
-                                vm.start(minutes * 60_000L, type, strict, tag)
+                                val duration = if (type == "stopwatch") 0L else minutes * 60_000L
+                                vm.start(duration, type, strict, tag)
                                 notify("$tag session started")
                             }
                         )
@@ -256,7 +291,7 @@ fun HomeScreen(nav: NavController, vm: TimerViewModel = viewModel()) {
 }
 
 @Composable
-private fun TimerDial(progress: Float, time: String, paused: Boolean) {
+private fun TimerDial(progress: Float, time: String, paused: Boolean, label: String) {
     val track = MaterialTheme.colorScheme.outlineVariant
     val indicator = if (paused) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.primary
     Box(Modifier.size(220.dp), contentAlignment = Alignment.Center) {
@@ -291,7 +326,7 @@ private fun TimerDial(progress: Float, time: String, paused: Boolean) {
                 color = MaterialTheme.colorScheme.onSurface
             )
             Text(
-                if (paused) "Paused" else "Time remaining",
+                label,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

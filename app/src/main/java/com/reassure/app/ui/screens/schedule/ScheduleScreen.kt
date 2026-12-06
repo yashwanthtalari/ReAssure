@@ -1,9 +1,5 @@
 package com.reassure.app.ui.screens.schedule
 
-import android.app.AlarmManager
-import android.app.PendingIntent
-import android.content.Context
-import android.content.Intent
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -21,19 +17,25 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.reassure.app.data.db.ScheduleEntity
 import com.reassure.app.data.repository.AssuredRepository
-import com.reassure.app.receivers.SessionAlarmReceiver
+import com.reassure.app.data.schedule.SchedulePlanner
 import com.reassure.app.ui.components.AppScreen
 import com.reassure.app.ui.components.ConfirmDialog
 import com.reassure.app.ui.components.EmptyState
 import com.reassure.app.ui.components.ErrorState
 import com.reassure.app.ui.components.LoadingState
+import com.reassure.app.ui.components.PermissionCTA
 import com.reassure.app.ui.components.PrimaryButton
 import com.reassure.app.ui.components.SectionCard
 import com.reassure.app.ui.components.SectionTitle
 import com.reassure.app.ui.components.Spacing
 import com.reassure.app.ui.state.UiState
+import com.reassure.app.util.PermissionIntents
+import com.reassure.app.util.PermissionStatus
 import kotlinx.coroutines.launch
 import java.util.Calendar
 
@@ -52,6 +54,18 @@ fun ScheduleScreen() {
     var repeat by remember { mutableStateOf("none") }
     var scheduleToDelete by remember { mutableStateOf<ScheduleEntity?>(null) }
     val snackbar = remember { SnackbarHostState() }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var permissions by remember { mutableStateOf(PermissionStatus.read(context)) }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                permissions = PermissionStatus.read(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     AppScreen(title = "Plan", snackbarHostState = snackbar) { padding ->
         LazyColumn(
@@ -60,6 +74,20 @@ fun ScheduleScreen() {
             verticalArrangement = Arrangement.spacedBy(Spacing.Lg)
         ) {
             item { SectionTitle("Schedule", "Plan a session and let Assured Focus remind you.") }
+
+            if (!permissions.exactAlarms) {
+                item {
+                    PermissionCTA(
+                        title = "Exact alarms",
+                        description = "Without this, planned sessions may start a few minutes late. " +
+                            "Allow alarms and reminders for on-time starts.",
+                        buttonLabel = "Allow exact alarms",
+                        onClick = {
+                            PermissionIntents.exactAlarms(context)?.let { context.startActivity(it) }
+                        }
+                    )
+                }
+            }
 
             item {
                 SectionCard {
@@ -118,9 +146,11 @@ fun ScheduleScreen() {
                                 repeat = repeat
                             )
                             scope.launch {
-                                val id = repository.addSchedule(item)
-                                scheduleAlarm(context, id, label, cal.timeInMillis, duration, repeat)
-                                snackbar.showSnackbar("Scheduled $label")
+                                repository.addSchedule(item)
+                                snackbar.showSnackbar(
+                                    if (permissions.exactAlarms) "Scheduled $label"
+                                    else "Scheduled $label — enable exact alarms for on-time starts"
+                                )
                             }
                             title = ""
                         }
@@ -145,14 +175,23 @@ fun ScheduleScreen() {
                         }
                     }
 
-                    items(schedules, key = { it.id }) { item ->
+                    val ordered = schedules.sortedBy {
+                        SchedulePlanner.nextOccurrence(it) ?: Long.MAX_VALUE
+                    }
+                    items(ordered, key = { it.id }) { item ->
+                        val next = SchedulePlanner.nextOccurrence(item)
                         ListItem(
                             headlineContent = {
                                 Text(item.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
                             },
                             supportingContent = {
+                                val whenText = when {
+                                    next != null -> "Next: ${formatWhen(next)}"
+                                    SchedulePlanner.isExpired(item) -> "Finished"
+                                    else -> formatWhen(item.startEpochMs)
+                                }
                                 Text(
-                                    "${java.text.SimpleDateFormat("EEE, d MMM HH:mm", java.util.Locale.US).format(java.util.Date(item.startEpochMs))} • ${item.durationMinutes} min • ${item.repeat}",
+                                    "$whenText • ${item.durationMinutes} min • ${item.repeat}",
                                     style = MaterialTheme.typography.bodySmall
                                 )
                             },
@@ -202,15 +241,6 @@ private fun NumberField(
     )
 }
 
-private fun scheduleAlarm(context: Context, id: Long, title: String, at: Long, duration: Int, repeat: String) {
-    val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-    val intent = Intent(context, SessionAlarmReceiver::class.java).apply {
-        putExtra("title", "Focus: $title")
-        putExtra("text", "$duration minute session starts now")
-        putExtra("duration_min", duration)
-    }
-    val pi = PendingIntent.getBroadcast(context, id.toInt(), intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-    am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
-    if (repeat == "daily") am.setRepeating(AlarmManager.RTC_WAKEUP, at, 86_400_000L, pi)
-    if (repeat == "weekly") am.setRepeating(AlarmManager.RTC_WAKEUP, at, 7 * 86_400_000L, pi)
-}
+private fun formatWhen(epochMs: Long): String =
+    java.text.SimpleDateFormat("EEE, d MMM HH:mm", java.util.Locale.US)
+        .format(java.util.Date(epochMs))

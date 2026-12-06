@@ -1,5 +1,6 @@
 package com.reassure.app.ui.blocking
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -71,17 +72,24 @@ class BlockingActivity : ComponentActivity() {
                             )
                         }
                         Spacer(Modifier.height(Spacing.Xl))
-                        PrimaryButton(text = "Back to focus", onClick = { finish() })
+                        PrimaryButton(text = "Back to focus", onClick = { returnHome() })
                     }
                 }
             }
         }
     }
 
+    private fun returnHome() {
+        // Leaving the blocked app's task prevents an immediate return to it.
+        val home = Intent(Intent.ACTION_MAIN)
+            .addCategory(Intent.CATEGORY_HOME)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        runCatching { startActivity(home) }
+        finishAndRemoveTask()
+    }
+
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
-        // Strict sessions keep the block in front until the session ends; for safety
-        // we simply return the user to their previous task.
-        super.onBackPressed()
+        returnHome()
     }
 }

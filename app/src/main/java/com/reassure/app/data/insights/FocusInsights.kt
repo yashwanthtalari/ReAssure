@@ -2,7 +2,11 @@ package com.reassure.app.data.insights
 
 import com.reassure.app.data.db.DailyAnalyticsEntity
 import com.reassure.app.data.db.FocusSessionEntity
-import java.text.SimpleDateFormat
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.TextStyle
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
@@ -11,18 +15,68 @@ data class DayTotal(val label: String, val minutes: Int, val isToday: Boolean)
 
 /** Pure derivations from stored sessions. No side effects, easy to test. */
 object FocusInsights {
-    private val dayFormat = SimpleDateFormat("yyyy-MM-dd", Locale.US)
-    private val weekdayFormat = SimpleDateFormat("EEE", Locale.US)
+    private val dayFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd", Locale.US)
 
-    fun completedMinutesToday(sessions: List<FocusSessionEntity>, now: Long = System.currentTimeMillis()): Int {
-        val today = dayFormat.format(Date(now))
+    fun dayKey(epochMs: Long, zone: ZoneId = ZoneId.systemDefault()): String =
+        Instant.ofEpochMilli(epochMs).atZone(zone).toLocalDate().format(dayFormatter)
+
+    fun todayKey(now: Long = System.currentTimeMillis(), zone: ZoneId = ZoneId.systemDefault()): String =
+        dayKey(now, zone)
+
+    fun completedMinutesToday(
+        sessions: List<FocusSessionEntity>,
+        now: Long = System.currentTimeMillis()
+    ): Int {
+        val today = todayKey(now)
         return sessions
-            .filter { it.status == "completed" && dayFormat.format(Date(it.endEpochMs ?: it.startEpochMs)) == today }
+            .filter {
+                it.status == "completed" &&
+                    dayKey(it.endEpochMs ?: it.startEpochMs) == today
+            }
             .sumOf { it.durationMinutes }
     }
 
+    fun completedSessionsToday(
+        sessions: List<FocusSessionEntity>,
+        now: Long = System.currentTimeMillis()
+    ): Int {
+        val today = todayKey(now)
+        return sessions.count {
+            it.status == "completed" && dayKey(it.endEpochMs ?: it.startEpochMs) == today
+        }
+    }
+
     fun lastCompletedSession(sessions: List<FocusSessionEntity>): FocusSessionEntity? =
-        sessions.filter { it.status == "completed" }.maxByOrNull { it.endEpochMs ?: it.startEpochMs }
+        sessions.filter { it.status == "completed" }
+            .maxByOrNull { it.endEpochMs ?: it.startEpochMs }
+
+    /**
+     * Consecutive days with a completed session or recorded focus time. Today
+     * counts when present; otherwise the streak is anchored to yesterday so a
+     * morning check-in does not reset a real streak.
+     */
+    fun streakDays(
+        sessions: List<FocusSessionEntity>,
+        analytics: List<DailyAnalyticsEntity>,
+        now: Long = System.currentTimeMillis(),
+        zone: ZoneId = ZoneId.systemDefault()
+    ): Int {
+        val days = HashSet<String>()
+        sessions.filter { it.status == "completed" }
+            .forEach { days.add(dayKey(it.endEpochMs ?: it.startEpochMs, zone)) }
+        analytics.filter { it.productiveMs > 0L }
+            .forEach { days.add(it.date) }
+
+        var cursor = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+        if (cursor.format(dayFormatter) !in days) cursor = cursor.minusDays(1)
+
+        var streak = 0
+        while (cursor.format(dayFormatter) in days) {
+            streak++
+            cursor = cursor.minusDays(1)
+        }
+        return streak
+    }
 
     fun bestFocusWindow(sessions: List<FocusSessionEntity>): String? {
         val byHour = sessions
@@ -44,27 +98,24 @@ object FocusInsights {
         sessions: List<FocusSessionEntity>,
         now: Long = System.currentTimeMillis()
     ): List<DayTotal> {
+        val zone = ZoneId.systemDefault()
+        val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
         val analyticsByDay = analytics.associateBy { it.date }
         val sessionsByDay = sessions
             .filter { it.status == "completed" }
-            .groupBy { dayFormat.format(Date(it.endEpochMs ?: it.startEpochMs)) }
+            .groupBy { dayKey(it.endEpochMs ?: it.startEpochMs, zone) }
             .mapValues { entry -> entry.value.sumOf { it.durationMinutes } }
 
-        val cal = Calendar.getInstance().apply {
-            time = Date(now)
-            set(Calendar.HOUR_OF_DAY, 0)
-            set(Calendar.MINUTE, 0)
-            set(Calendar.SECOND, 0)
-            set(Calendar.MILLISECOND, 0)
-        }
-        val today = dayFormat.format(Date(now))
-
         return (6 downTo 0).map { offset ->
-            cal.add(Calendar.DAY_OF_YEAR, if (offset == 6) -6 else 1)
-            val date = dayFormat.format(cal.time)
-            val minutes = analyticsByDay[date]?.productiveMs?.div(60_000L)?.toInt()
-                ?: sessionsByDay[date] ?: 0
-            DayTotal(weekdayFormat.format(cal.time), minutes, date == today)
+            val date: LocalDate = today.minusDays(offset.toLong())
+            val key = date.format(dayFormatter)
+            val fromAnalytics = analyticsByDay[key]?.productiveMs?.div(60_000L)?.toInt() ?: 0
+            val fromSessions = sessionsByDay[key] ?: 0
+            DayTotal(
+                label = date.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.US),
+                minutes = maxOf(fromAnalytics, fromSessions),
+                isToday = date == today
+            )
         }
     }
 

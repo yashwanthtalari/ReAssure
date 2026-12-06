@@ -20,6 +20,9 @@ interface MainDao {
     @Query("UPDATE focus_sessions SET status = :status, endEpochMs = :end WHERE id = :id")
     suspend fun updateSession(id: Long, status: String, end: Long?)
 
+    @Query("UPDATE focus_sessions SET status = :status, endEpochMs = :end, durationMinutes = :minutes WHERE id = :id")
+    suspend fun finishSession(id: Long, status: String, end: Long, minutes: Int)
+
     @Query("DELETE FROM focus_sessions WHERE id = :id")
     suspend fun deleteSession(id: Long)
 
@@ -52,6 +55,15 @@ interface MainDao {
 
     @Query("SELECT * FROM schedules ORDER BY startEpochMs DESC")
     fun schedules(): Flow<List<ScheduleEntity>>
+
+    @Query("SELECT * FROM schedules")
+    suspend fun schedulesOnce(): List<ScheduleEntity>
+
+    @Query("SELECT * FROM schedules WHERE id = :id")
+    suspend fun scheduleById(id: Long): ScheduleEntity?
+
+    @Query("UPDATE schedules SET startEpochMs = :at WHERE id = :id")
+    suspend fun updateScheduleTime(id: Long, at: Long)
 
     @Insert
     suspend fun insertSchedule(schedule: ScheduleEntity): Long
