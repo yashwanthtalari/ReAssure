@@ -102,15 +102,19 @@ UI (Jetpack Compose + typed Navigation + shared design system)
 
 | Permission | Purpose |
 |---|---|
-| `POST_NOTIFICATIONS` | Timer progress and completion reminders |
-| `FOREGROUND_SERVICE` / `FOREGROUND_SERVICE_SPECIAL_USE` | Long-running session service |
-| `PACKAGE_USAGE_STATS` | Screen-time analytics (user-granted in Settings) |
-| `BIND_ACCESSIBILITY_SERVICE` | Detecting foreground app and short-form content |
-| `SYSTEM_ALERT_WINDOW` | Optional overlay support |
-| `QUERY_ALL_PACKAGES` | Populating the app blocklist |
-| `BIND_VPN_SERVICE` | Local website filter |
+| `POST_NOTIFICATIONS` | Session progress and completion reminders |
+| `FOREGROUND_SERVICE_SPECIAL_USE` | Foreground service with special-use type (focus timer + VPN filter) |
+| `PACKAGE_USAGE_STATS` | Screen-time analytics via `UsageStatsManager` (user-granted in Settings) |
+| `BIND_ACCESSIBILITY_SERVICE` | Detecting foreground app and short-form content during focus sessions |
+| `SCHEDULE_EXACT_ALARM` | Scheduled sessions start on time; CTA in Settings opens exact-alarm settings |
 | `RECEIVE_BOOT_COMPLETED` | Restoring an active session after reboot |
-| `INTERNET` | Backend-ready networking |
+| `INTERNET` | Network-capable (future Play Billing validation; currently offline-only) |
+
+A note on removed permissions:
+- `FOREGROUND_SERVICE_MEDIA_PLAYBACK` — removed; the focus service uses `FOREGROUND_SERVICE_SPECIAL_USE`.
+- `SYSTEM_ALERT_WINDOW` — removed; no overlay UI is needed.
+- `QUERY_ALL_PACKAGES` — removed; app blocklist is populated from the launcher, not a platform query.
+- `ACCESS_NETWORK_STATE` — removed; not needed for offline-first design.
 
 Permissions requiring a user toggle are exposed as clear calls to action in
 **Settings** and **Controls**.
